@@ -71,7 +71,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 系統金融與資產資料（收支、股票、外幣、分期試算、帳戶、預算等）
+    // 系統金融與資產資料（收支、股票、外幣、分期試算、儲蓄目標、帳戶、預算等）
     match /{collectionName}/{docId} {
       allow read: if canReadSystemData()
         && collectionName in [
@@ -79,6 +79,7 @@ service cloud.firestore {
           'stocks',
           'fxAssets',
           'installments',
+          'goals',
           'accounts',
           'categories',
           'budgets',
@@ -90,6 +91,7 @@ service cloud.firestore {
           'stocks',
           'fxAssets',
           'installments',
+          'goals',
           'accounts',
           'categories',
           'budgets',

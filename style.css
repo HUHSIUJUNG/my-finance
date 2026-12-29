@@ -811,3 +811,118 @@ button:disabled {
   background-color: #F1F5F9;
   color: #475569;
 }
+
+.alloc-chart-panel .chart-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 280px;
+  min-height: 280px;
+}
+
+/* 儲蓄目標與財務自由進度追蹤 */
+.card-goals {
+  border-color: var(--macaron-mint-border);
+}
+
+.goals-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 768px) {
+  .goals-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.goal-item-card {
+  background-color: var(--bg-subtle);
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.goal-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.goal-item-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.goal-basis-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background-color: #EDE9FE;
+  color: #5B21B6;
+}
+
+.goal-amounts-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.goal-progress-track {
+  width: 100%;
+  height: 14px;
+  background-color: #F1F5F9;
+  border-radius: 9999px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.goal-progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.3s ease;
+}
+
+.goal-fill-active {
+  background: linear-gradient(90deg, #7DD3FC 0%, #FF8FA3 100%);
+}
+
+.goal-fill-done {
+  background-color: #6EE7B7;
+}
+
+.goal-eta-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  align-self: flex-start;
+}
+
+.goal-eta-done {
+  background-color: var(--success-bg);
+  color: var(--success-text);
+}
+
+.goal-eta-warn {
+  background-color: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.goal-eta-normal {
+  background-color: #E0F2FE;
+  color: #0369A1;
+}

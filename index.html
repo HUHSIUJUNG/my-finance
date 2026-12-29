@@ -355,6 +355,48 @@
         </div>
       </section>
 
+      <!-- 5.8 儲蓄目標與財務自由進度追蹤 -->
+      <section class="card card-goals" id="goalsSection">
+        <h2 class="card-title">🎯 儲蓄目標與財務自由進度追蹤</h2>
+        <form id="formGoal" class="panel-form write-only-block" novalidate>
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label for="inputGoalName">目標名稱</label>
+              <input type="text" id="inputGoalName" placeholder="例如：緊急預備金、日本旅遊基金、財務自由" maxlength="40" required>
+              <div id="goalNameError" class="field-error" aria-live="polite"></div>
+            </div>
+            <div class="form-group">
+              <label for="inputGoalTarget">目標金額（元）</label>
+              <input type="number" id="inputGoalTarget" placeholder="正整數" min="1" step="1" required>
+              <div id="goalTargetError" class="field-error" aria-live="polite"></div>
+            </div>
+            <div class="form-group">
+              <label for="selectGoalBasis">追蹤基準</label>
+              <select id="selectGoalBasis">
+                <option value="netWorth" selected>目前淨資產</option>
+                <option value="cash">現金結餘</option>
+                <option value="custom">自訂已存金額</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="inputGoalCustomSaved">自訂已存金額（元）</label>
+              <input type="number" id="inputGoalCustomSaved" value="0" min="0" step="1" disabled>
+              <div id="goalCustomSavedError" class="field-error" aria-live="polite"></div>
+            </div>
+            <div class="form-group">
+              <label for="inputGoalMonthly">每月預計投入（元）</label>
+              <input type="number" id="inputGoalMonthly" placeholder="空白則帶入目前收支結餘" min="1" step="1">
+              <div id="goalMonthlyError" class="field-error" aria-live="polite"></div>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="btnCancelGoalEdit" style="display: none;">取消編輯</button>
+            <button type="submit" class="btn btn-primary" id="btnAddGoal">新增目標</button>
+          </div>
+        </form>
+        <div id="goalsListContainer" class="goals-grid" aria-live="polite"></div>
+      </section>
+
       <!-- 6. 分期試算器 -->
       <section class="card card-inst">
         <h2 class="card-title">🧮 分期試算器</h2>

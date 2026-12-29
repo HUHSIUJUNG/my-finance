@@ -79,10 +79,12 @@
     stocks: [],
     fxAssets: [],
     installments: [],
+    goals: [],
     editingTxId: null,
     editingStockId: null,
     editingFxId: null,
     editingInstId: null,
+    editingGoalId: null,
     expenseCategoryChartInstance: null,
     incomeVsExpenseChartInstance: null,
     allocationTargets: { ...DEFAULT_ALLOCATION_TARGETS },
@@ -183,6 +185,20 @@
     allocSumStatus: document.getElementById('allocSumStatus'),
     allocTableWrap: document.getElementById('allocTableWrap'),
     allocTableBody: document.getElementById('allocTableBody'),
+
+    formGoal: document.getElementById('formGoal'),
+    inputGoalName: document.getElementById('inputGoalName'),
+    goalNameError: document.getElementById('goalNameError'),
+    inputGoalTarget: document.getElementById('inputGoalTarget'),
+    goalTargetError: document.getElementById('goalTargetError'),
+    selectGoalBasis: document.getElementById('selectGoalBasis'),
+    inputGoalCustomSaved: document.getElementById('inputGoalCustomSaved'),
+    goalCustomSavedError: document.getElementById('goalCustomSavedError'),
+    inputGoalMonthly: document.getElementById('inputGoalMonthly'),
+    goalMonthlyError: document.getElementById('goalMonthlyError'),
+    btnCancelGoalEdit: document.getElementById('btnCancelGoalEdit'),
+    btnAddGoal: document.getElementById('btnAddGoal'),
+    goalsListContainer: document.getElementById('goalsListContainer'),
 
     permissionCard: document.getElementById('permissionCard'),
     ownerEmailDisplay: document.getElementById('ownerEmailDisplay'),
@@ -526,6 +542,71 @@
     return { total, targetSum, isValidTarget, rows };
   }
 
+  /**
+   * 獨立儲蓄目標進度與預計達成月份計算純函式（不操作 DOM）
+   */
+  function calculateGoalProgress(goal, overview, txSummary, nowDate = new Date()) {
+    const basis = goal && (goal.basis === 'cash' || goal.basis === 'custom') ? goal.basis : 'netWorth';
+    let currentAmount = 0;
+    if (basis === 'netWorth') {
+      currentAmount = Math.max(Number(overview && overview.netWorth) || 0, 0);
+    } else if (basis === 'cash') {
+      currentAmount = Math.max(Number(txSummary && txSummary.netBalance) || 0, 0);
+    } else {
+      currentAmount = Math.max(Number(goal && goal.customSaved) || 0, 0);
+    }
+
+    const targetAmount = Math.max(Number(goal && goal.targetAmount) || 1, 1);
+    const progressPercent = Math.min((currentAmount / targetAmount) * 100, 100);
+    const shortfall = Math.max(targetAmount - currentAmount, 0);
+
+    const hasCustomMonthly = goal
+      && goal.monthlyContribution !== null
+      && goal.monthlyContribution !== undefined
+      && goal.monthlyContribution !== '';
+    const monthlyBasis = hasCustomMonthly
+      ? Number(goal.monthlyContribution)
+      : (Number(txSummary && txSummary.netBalance) || 0);
+
+    let etaStatus = 'normal';
+    let etaText = '';
+
+    if (shortfall === 0) {
+      etaStatus = 'done';
+      etaText = '🎉 已達成目標！';
+    } else if (!Number.isFinite(monthlyBasis) || monthlyBasis <= 0) {
+      etaStatus = 'warn';
+      etaText = '目前月結餘為 0 或負數，暫無法估算達成月份';
+    } else {
+      const monthsNeeded = Math.ceil(shortfall / monthlyBasis);
+      const baseYear = nowDate.getFullYear();
+      const baseMonthIndex = nowDate.getMonth();
+      const targetTotalMonths = baseYear * 12 + baseMonthIndex + monthsNeeded;
+      const estYear = Math.floor(targetTotalMonths / 12);
+      const estMonth = (targetTotalMonths % 12) + 1;
+
+      if (monthsNeeded > 12) {
+        const years = Math.floor(monthsNeeded / 12);
+        const remMonths = monthsNeeded % 12;
+        const durationText = remMonths > 0 ? `${years} 年 ${remMonths} 個月` : `${years} 年`;
+        etaText = `約需 ${durationText}（預計 ${estYear} 年 ${estMonth} 月達成）`;
+      } else {
+        etaText = `約需 ${monthsNeeded} 個月（預計 ${estYear} 年 ${estMonth} 月達成）`;
+      }
+    }
+
+    return {
+      basis,
+      currentAmount,
+      targetAmount,
+      progressPercent,
+      shortfall,
+      monthlyBasis,
+      etaStatus,
+      etaText
+    };
+  }
+
   // ---------------------------------------------------------------------------
   // Firebase 初始化與登入／權限流程（保留既有穩定運作）
   // ---------------------------------------------------------------------------
@@ -620,11 +701,12 @@
 
     const { collection, getDocs } = state.sdk.firestore;
     try {
-      const [txSnap, stockSnap, fxSnap, instSnap] = await Promise.all([
+      const [txSnap, stockSnap, fxSnap, instSnap, goalSnap] = await Promise.all([
         getDocs(collection(state.db, 'transactions')),
         getDocs(collection(state.db, 'stocks')),
         getDocs(collection(state.db, 'fxAssets')),
-        getDocs(collection(state.db, 'installments'))
+        getDocs(collection(state.db, 'installments')),
+        getDocs(collection(state.db, 'goals'))
       ]);
 
       state.transactions = txSnap.docs
@@ -635,6 +717,9 @@
         .sort((a, b) => String(b.buyDate || '').localeCompare(String(a.buyDate || '')));
       state.fxAssets = fxSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
       state.installments = instSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      state.goals = goalSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     } catch (err) {
       console.warn('[Firestore] 讀取系統資料失敗:', err);
     }
@@ -760,49 +845,47 @@
     if (currentAmounts.total === 0) {
       dom.allocEmptyHint.style.display = 'block';
       dom.allocChartWrap.style.display = 'none';
-      dom.allocTableWrap.style.display = 'none';
-      clearElement(dom.allocTableBody);
-      return;
-    }
+    } else {
+      dom.allocEmptyHint.style.display = 'none';
+      dom.allocChartWrap.style.display = 'block';
 
-    dom.allocEmptyHint.style.display = 'none';
-    dom.allocChartWrap.style.display = 'block';
-    dom.allocTableWrap.style.display = 'block';
-
-    if (typeof window.Chart === 'function') {
-      const nonZeroRows = result.rows.filter((r) => r.currentAmount > 0);
-      state.allocationChartInstance = new window.Chart(dom.allocationDoughnutChart, {
-        type: 'doughnut',
-        data: {
-          labels: nonZeroRows.map((r) => r.label),
-          datasets: [{
-            data: nonZeroRows.map((r) => r.currentAmount),
-            backgroundColor: nonZeroRows.map((r) => r.color),
-            borderWidth: 3,
-            borderColor: '#FFFFFF'
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              position: 'bottom',
-              labels: { color: '#3D3430', font: { weight: 'bold' } }
-            },
-            tooltip: {
-              callbacks: {
-                label(ctx) {
-                  const row = nonZeroRows[ctx.dataIndex];
-                  if (!row) return '';
-                  return `${row.label}：${row.currentAmount.toLocaleString('zh-TW')} 元（佔 ${row.actualPercent.toFixed(1)}%）`;
+      if (typeof window.Chart === 'function') {
+        const nonZeroRows = result.rows.filter((r) => r.currentAmount > 0);
+        state.allocationChartInstance = new window.Chart(dom.allocationDoughnutChart, {
+          type: 'doughnut',
+          data: {
+            labels: nonZeroRows.map((r) => r.label),
+            datasets: [{
+              data: nonZeroRows.map((r) => r.currentAmount),
+              backgroundColor: nonZeroRows.map((r) => r.color),
+              borderWidth: 3,
+              borderColor: '#FFFFFF'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'bottom',
+                labels: { color: '#3D3430', font: { weight: 'bold' } }
+              },
+              tooltip: {
+                callbacks: {
+                  label(ctx) {
+                    const row = nonZeroRows[ctx.dataIndex];
+                    if (!row) return '';
+                    return `${row.label}：${row.currentAmount.toLocaleString('zh-TW')} 元（佔 ${row.actualPercent.toFixed(1)}%）`;
+                  }
                 }
               }
             }
           }
-        }
-      });
+        });
+      }
     }
+
+    dom.allocTableWrap.style.display = 'block';
 
     clearElement(dom.allocTableBody);
     result.rows.forEach((row) => {
@@ -1287,6 +1370,104 @@
     });
   }
 
+  function renderGoalsSection(overview, txSummary) {
+    clearElement(dom.goalsListContainer);
+    if (state.goals.length === 0) {
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'data-row-sub';
+      emptyEl.textContent = '目前尚未設定儲蓄目標，請透過上方表單新增第一個目標！';
+      dom.goalsListContainer.appendChild(emptyEl);
+      return;
+    }
+
+    const basisLabels = {
+      netWorth: '目前淨資產',
+      cash: '現金結餘',
+      custom: '自訂已存金額'
+    };
+    const writable = canWrite();
+
+    state.goals.forEach((goal) => {
+      const prog = calculateGoalProgress(goal, overview, txSummary);
+
+      const card = document.createElement('div');
+      card.className = 'goal-item-card';
+
+      const header = document.createElement('div');
+      header.className = 'goal-item-header';
+
+      const title = document.createElement('div');
+      title.className = 'goal-item-title';
+      title.textContent = goal.name;
+
+      const basisBadge = document.createElement('span');
+      basisBadge.className = 'goal-basis-badge';
+      basisBadge.textContent = basisLabels[prog.basis] || '目前淨資產';
+
+      header.appendChild(title);
+      header.appendChild(basisBadge);
+
+      const amountsRow = document.createElement('div');
+      amountsRow.className = 'goal-amounts-row';
+
+      const amtText = document.createElement('span');
+      amtText.textContent = `${prog.currentAmount.toLocaleString('zh-TW')} ／ ${prog.targetAmount.toLocaleString('zh-TW')} 元`;
+
+      const pctText = document.createElement('span');
+      pctText.textContent = `${prog.progressPercent.toFixed(1)}%`;
+
+      amountsRow.appendChild(amtText);
+      amountsRow.appendChild(pctText);
+
+      const track = document.createElement('div');
+      track.className = 'goal-progress-track';
+
+      const fill = document.createElement('div');
+      fill.className = prog.shortfall === 0 ? 'goal-progress-fill goal-fill-done' : 'goal-progress-fill goal-fill-active';
+      fill.style.width = `${prog.progressPercent}%`;
+      track.appendChild(fill);
+
+      const detailLine = document.createElement('div');
+      detailLine.className = 'data-row-sub';
+      detailLine.textContent = `尚缺：${prog.shortfall.toLocaleString('zh-TW')} 元 ｜ 估算月投入：${prog.monthlyBasis.toLocaleString('zh-TW')} 元`;
+
+      const etaBadge = document.createElement('span');
+      etaBadge.className = `goal-eta-badge goal-eta-${prog.etaStatus}`;
+      etaBadge.textContent = prog.etaText;
+
+      card.appendChild(header);
+      card.appendChild(amountsRow);
+      card.appendChild(track);
+      card.appendChild(detailLine);
+      card.appendChild(etaBadge);
+
+      if (writable) {
+        const actions = document.createElement('div');
+        actions.className = 'row-actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn btn-secondary btn-sm';
+        editBtn.textContent = '編輯';
+        editBtn.addEventListener('click', () => startEditGoal(goal));
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-danger';
+        delBtn.textContent = '刪除';
+        delBtn.addEventListener('click', () => handleDeleteDoc('goals', goal.id, () => {
+          state.goals = state.goals.filter((g) => g.id !== goal.id);
+        }));
+
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+        card.appendChild(actions);
+      }
+
+      dom.goalsListContainer.appendChild(card);
+    });
+  }
+
   function renderInstallmentsSection() {
     clearElement(dom.instListContainer);
     if (state.installments.length === 0) {
@@ -1431,6 +1612,7 @@
     renderStocksSection(stockSummary, usdRate);
     renderFxSection(fxSummary);
     renderAllocationSection(txSummary, stockSummary, fxSummary);
+    renderGoalsSection(overview, txSummary);
     renderInstallmentsSection();
   }
 
@@ -1827,6 +2009,122 @@
     }
   }
 
+  function toggleGoalCustomSavedInput() {
+    const isCustom = dom.selectGoalBasis.value === 'custom';
+    dom.inputGoalCustomSaved.disabled = !isCustom;
+    if (!isCustom) {
+      dom.goalCustomSavedError.textContent = '';
+    }
+  }
+
+  function clearGoalFieldErrors() {
+    dom.goalNameError.textContent = '';
+    dom.goalTargetError.textContent = '';
+    dom.goalCustomSavedError.textContent = '';
+    dom.goalMonthlyError.textContent = '';
+  }
+
+  function startEditGoal(goal) {
+    state.editingGoalId = goal.id;
+    clearGoalFieldErrors();
+    dom.inputGoalName.value = goal.name || '';
+    dom.inputGoalTarget.value = String(goal.targetAmount || '');
+    dom.selectGoalBasis.value = goal.basis || 'netWorth';
+    dom.inputGoalCustomSaved.value = String(goal.customSaved ?? 0);
+    dom.inputGoalMonthly.value = goal.monthlyContribution ? String(goal.monthlyContribution) : '';
+    toggleGoalCustomSavedInput();
+    dom.btnAddGoal.textContent = '更新目標';
+    dom.btnCancelGoalEdit.style.display = 'inline-block';
+    dom.inputGoalName.focus();
+  }
+
+  function cancelEditGoal() {
+    state.editingGoalId = null;
+    clearGoalFieldErrors();
+    dom.formGoal.reset();
+    dom.selectGoalBasis.value = 'netWorth';
+    dom.inputGoalCustomSaved.value = '0';
+    toggleGoalCustomSavedInput();
+    dom.btnAddGoal.textContent = '新增目標';
+    dom.btnCancelGoalEdit.style.display = 'none';
+  }
+
+  async function handleSubmitGoal(event) {
+    event.preventDefault();
+    clearGoalFieldErrors();
+    if (!canWrite()) return;
+
+    const name = dom.inputGoalName.value.trim();
+    const targetRaw = dom.inputGoalTarget.value.trim();
+    const basis = dom.selectGoalBasis.value;
+    const customSavedRaw = dom.inputGoalCustomSaved.value.trim();
+    const monthlyRaw = dom.inputGoalMonthly.value.trim();
+
+    let hasError = false;
+    if (!name) {
+      dom.goalNameError.textContent = '請填寫目標名稱';
+      hasError = true;
+    }
+
+    const targetAmount = Number(targetRaw);
+    if (!targetRaw || !Number.isInteger(targetAmount) || targetAmount <= 0) {
+      dom.goalTargetError.textContent = '目標金額須為大於 0 的正整數';
+      hasError = true;
+    }
+
+    let customSaved = 0;
+    if (basis === 'custom') {
+      const parsedSaved = Number(customSavedRaw === '' ? '0' : customSavedRaw);
+      if (!Number.isInteger(parsedSaved) || parsedSaved < 0) {
+        dom.goalCustomSavedError.textContent = '自訂已存金額須為 0 以上的整數';
+        hasError = true;
+      } else {
+        customSaved = parsedSaved;
+      }
+    }
+
+    let monthlyContribution = null;
+    if (monthlyRaw !== '') {
+      const parsedMonthly = Number(monthlyRaw);
+      if (!Number.isInteger(parsedMonthly) || parsedMonthly <= 0) {
+        dom.goalMonthlyError.textContent = '每月預計投入須為大於 0 的正整數';
+        hasError = true;
+      } else {
+        monthlyContribution = parsedMonthly;
+      }
+    }
+
+    if (hasError) return;
+
+    const { doc, setDoc } = state.sdk.firestore;
+    const id = state.editingGoalId || `goal_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const nowIso = new Date().toISOString();
+    const existing = state.editingGoalId ? state.goals.find((g) => g.id === id) : null;
+    const record = {
+      name,
+      targetAmount,
+      basis,
+      customSaved,
+      monthlyContribution,
+      createdAt: existing ? (existing.createdAt || nowIso) : nowIso,
+      updatedAt: nowIso
+    };
+
+    try {
+      await setDoc(doc(state.db, 'goals', id), record);
+      if (state.editingGoalId) {
+        state.goals = state.goals.map((g) => (g.id === id ? { id, ...record } : g));
+      } else {
+        state.goals.unshift({ id, ...record });
+      }
+      cancelEditGoal();
+      renderDashboardAndOverview();
+    } catch (err) {
+      console.error('[Firestore] 儲存目標失敗:', err);
+      dom.goalNameError.textContent = '儲存失敗，請確認權限或網路連線。';
+    }
+  }
+
   function startEditInst(inst) {
     state.editingInstId = inst.id;
     dom.inputInstTitle.value = inst.title || '';
@@ -2052,6 +2350,10 @@
     });
     dom.formFxAsset.addEventListener('submit', handleSubmitFx);
     dom.btnCancelFxEdit.addEventListener('click', cancelEditFx);
+
+    dom.selectGoalBasis.addEventListener('change', toggleGoalCustomSavedInput);
+    dom.formGoal.addEventListener('submit', handleSubmitGoal);
+    dom.btnCancelGoalEdit.addEventListener('click', cancelEditGoal);
 
     dom.formInstallment.addEventListener('submit', handleSubmitInst);
     dom.btnCancelInstEdit.addEventListener('click', cancelEditInst);

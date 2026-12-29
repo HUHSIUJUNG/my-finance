@@ -152,7 +152,13 @@
 
       <!-- 4. 股票持倉（支援台股/美股與分批買入彙整） -->
       <section class="card card-stocks">
-        <h2 class="card-title">📈 股票持倉（支援分批買入與匯率換算）</h2>
+        <div class="card-header-row">
+          <h2 class="card-title">📈 股票持倉（支援分批買入與匯率換算）</h2>
+          <div class="stock-price-toolbar">
+            <span class="stock-price-status" id="stockPriceStatus">尚未更新即時報價</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshStockPrices">🔄 更新最新股價</button>
+          </div>
+        </div>
         <form id="formStockLot" class="panel-form write-only-block" novalidate>
           <div class="form-row">
             <div class="form-group">
@@ -183,8 +189,8 @@
               <input type="number" id="inputStockBuyPrice" placeholder="例如：180" min="0.0001" step="any" required>
             </div>
             <div class="form-group">
-              <label for="inputStockCurrentPrice">目前現價</label>
-              <input type="number" id="inputStockCurrentPrice" placeholder="例如：195" min="0" step="any" required>
+              <label for="inputStockCurrentPrice">目前現價（選填）</label>
+              <input type="number" id="inputStockCurrentPrice" placeholder="空白則沿用同檔現價" min="0" step="any">
             </div>
           </div>
           <div id="stockFormError" class="field-error" aria-live="polite"></div>

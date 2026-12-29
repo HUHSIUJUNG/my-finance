@@ -114,6 +114,8 @@
     incomeVsExpenseChart: document.getElementById('incomeVsExpenseChart'),
 
     formStockLot: document.getElementById('formStockLot'),
+    stockPriceStatus: document.getElementById('stockPriceStatus'),
+    btnRefreshStockPrices: document.getElementById('btnRefreshStockPrices'),
     selectStockMarket: document.getElementById('selectStockMarket'),
     inputStockSymbol: document.getElementById('inputStockSymbol'),
     inputStockName: document.getElementById('inputStockName'),
@@ -670,6 +672,9 @@
 
   function renderStocksSection(stockSummary, usdRate) {
     clearElement(dom.stockSummaryContainer);
+    const writable = canWrite();
+    dom.btnRefreshStockPrices.style.display = writable ? 'inline-block' : 'none';
+
     if (stockSummary.summaries.length === 0) {
       const emptyEl = document.createElement('div');
       emptyEl.className = 'data-row-sub';
@@ -684,17 +689,102 @@
         const main = document.createElement('div');
         main.className = 'data-row-main';
         const unit = s.market === 'US' ? 'USD' : 'TWD';
-        main.textContent = `${s.symbol} ${s.name}（${s.market === 'US' ? '美股' : '台股'}）`;
+        main.textContent = `${s.symbol} ${s.name}（${s.market === 'US' ? '美股' : '台股'}）｜ 目前現價：${s.currentPrice.toLocaleString('zh-TW', { maximumFractionDigits: 4 })} ${unit}`;
 
         const sub = document.createElement('div');
         sub.className = 'data-row-sub';
         const sign = s.unrealizedPnL >= 0 ? '+' : '';
         const fxNote = s.market === 'US' ? ` ｜ 台幣市值 ≈ ${s.marketValueTwd.toLocaleString('zh-TW')} 元（匯率 ${usdRate}）` : '';
-        sub.textContent = `總股數 ${s.totalShares} ｜ 均價 ${s.avgCost.toFixed(2)} ${unit} ｜ 總成本 ${s.totalCost.toLocaleString('zh-TW', { maximumFractionDigits: 2 })} ${unit} ｜ 現價市值 ${s.marketValue.toLocaleString('zh-TW', { maximumFractionDigits: 2 })} ${unit} ｜ 損益 ${sign}${s.unrealizedPnL.toLocaleString('zh-TW', { maximumFractionDigits: 2 })} ${unit} (${sign}${s.returnRate.toFixed(2)}%)${fxNote}`;
+
+        const baseText = document.createElement('span');
+        baseText.textContent = `總股數 ${s.totalShares} ｜ 均價 ${s.avgCost.toFixed(2)} ${unit} ｜ 總成本 ${s.totalCost.toLocaleString('zh-TW', { maximumFractionDigits: 2 })} ${unit} ｜ 現價市值 ${s.marketValue.toLocaleString('zh-TW', { maximumFractionDigits: 2 })} ${unit} ｜ 損益 `;
+
+        const pnlSpan = document.createElement('span');
+        pnlSpan.className = s.unrealizedPnL >= 0 ? 'stock-pnl-positive' : 'stock-pnl-negative';
+        pnlSpan.textContent = `${sign}${s.unrealizedPnL.toLocaleString('zh-TW', { maximumFractionDigits: 2 })} ${unit} (${sign}${s.returnRate.toFixed(2)}%)`;
+
+        sub.appendChild(baseText);
+        sub.appendChild(pnlSpan);
+        if (fxNote) {
+          const fxSpan = document.createElement('span');
+          fxSpan.textContent = fxNote;
+          sub.appendChild(fxSpan);
+        }
 
         info.appendChild(main);
         info.appendChild(sub);
         row.appendChild(info);
+
+        if (writable) {
+          const actions = document.createElement('div');
+          actions.className = 'row-actions';
+
+          const manualBtn = document.createElement('button');
+          manualBtn.type = 'button';
+          manualBtn.className = 'btn btn-secondary btn-sm';
+          manualBtn.textContent = '手動改價';
+
+          const editor = document.createElement('div');
+          editor.className = 'manual-price-editor';
+          editor.style.display = 'none';
+
+          const priceInput = document.createElement('input');
+          priceInput.type = 'number';
+          priceInput.className = 'manual-price-input';
+          priceInput.min = '0.0001';
+          priceInput.step = 'any';
+          priceInput.value = String(s.currentPrice || '');
+
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'button';
+          saveBtn.className = 'btn btn-primary btn-sm';
+          saveBtn.textContent = '儲存';
+
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'btn btn-secondary btn-sm';
+          cancelBtn.textContent = '取消';
+
+          manualBtn.addEventListener('click', () => {
+            manualBtn.style.display = 'none';
+            editor.style.display = 'inline-flex';
+            priceInput.focus();
+          });
+
+          cancelBtn.addEventListener('click', () => {
+            editor.style.display = 'none';
+            manualBtn.style.display = 'inline-block';
+          });
+
+          saveBtn.addEventListener('click', async () => {
+            const nextPrice = Number(priceInput.value.trim());
+            if (!Number.isFinite(nextPrice) || nextPrice <= 0) {
+              dom.stockPriceStatus.textContent = '手動改價失敗：請輸入大於 0 的有效股價。';
+              priceInput.focus();
+              return;
+            }
+            saveBtn.disabled = true;
+            try {
+              const nowText = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+              await updateSymbolCurrentPrice(s.market, s.symbol, nextPrice, new Date().toISOString());
+              dom.stockPriceStatus.textContent = `已手動更新 ${s.symbol} 現價為 ${nextPrice}（${nowText}）`;
+              renderDashboardAndOverview();
+            } catch (err) {
+              console.error('[Stock] 手動改價失敗:', err);
+              dom.stockPriceStatus.textContent = '手動改價寫入失敗，請確認網路或權限。';
+            } finally {
+              saveBtn.disabled = false;
+            }
+          });
+
+          editor.appendChild(priceInput);
+          editor.appendChild(saveBtn);
+          editor.appendChild(cancelBtn);
+          actions.appendChild(manualBtn);
+          actions.appendChild(editor);
+          row.appendChild(actions);
+        }
+
         dom.stockSummaryContainer.appendChild(row);
       });
     }
@@ -708,7 +798,6 @@
       return;
     }
 
-    const writable = canWrite();
     state.stocks.forEach((lot) => {
       const row = document.createElement('div');
       row.className = 'data-row';
@@ -1115,15 +1204,32 @@
     const buyDate = dom.inputStockBuyDate.value;
     const shares = Number(dom.inputStockShares.value.trim());
     const buyPrice = Number(dom.inputStockBuyPrice.value.trim());
-    const currentPrice = Number(dom.inputStockCurrentPrice.value.trim());
+    const currentPriceRaw = dom.inputStockCurrentPrice.value.trim();
 
     if (!symbol || !name || !buyDate) {
       dom.stockFormError.textContent = '請填寫股票代號、名稱與買入日期';
       return;
     }
-    if (!Number.isFinite(shares) || shares <= 0 || !Number.isFinite(buyPrice) || buyPrice <= 0 || !Number.isFinite(currentPrice) || currentPrice < 0) {
-      dom.stockFormError.textContent = '股數、買入單價須大於 0，現價不可為負';
+    if (!Number.isFinite(shares) || shares <= 0 || !Number.isFinite(buyPrice) || buyPrice <= 0) {
+      dom.stockFormError.textContent = '股數與買入單價須大於 0';
       return;
+    }
+
+    let currentPrice = buyPrice;
+    if (currentPriceRaw !== '') {
+      const parsedCurrent = Number(currentPriceRaw);
+      if (!Number.isFinite(parsedCurrent) || parsedCurrent <= 0) {
+        dom.stockFormError.textContent = '目前現價須大於 0（或留空沿用同檔現價）';
+        return;
+      }
+      currentPrice = parsedCurrent;
+    } else {
+      const existingLot = state.stocks.find(
+        (x) => x.market === market && String(x.symbol || '').toUpperCase() === symbol && Number(x.currentPrice) > 0
+      );
+      if (existingLot) {
+        currentPrice = Number(existingLot.currentPrice);
+      }
     }
 
     const { doc, setDoc } = state.sdk.firestore;
@@ -1146,11 +1252,128 @@
       } else {
         state.stocks.unshift({ id, ...record });
       }
+      if (currentPriceRaw !== '') {
+        await updateSymbolCurrentPrice(market, symbol, currentPrice, new Date().toISOString());
+      }
       cancelEditStock();
       renderDashboardAndOverview();
     } catch (err) {
       console.error('[Firestore] 儲存股票失敗:', err);
       dom.stockFormError.textContent = '儲存失敗，請確認權限或網路連線。';
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 股票現價自動抓取（Yahoo Finance + CORS 雙備援，失敗保留原現價不歸零）
+  // ---------------------------------------------------------------------------
+  function buildYahooSymbols(market, symbol) {
+    const clean = String(symbol || '').trim().toUpperCase();
+    if (!clean) return [];
+    if (market === 'US') return [clean];
+    if (clean.endsWith('.TW') || clean.endsWith('.TWO')) return [clean];
+    return [`${clean}.TW`, `${clean}.TWO`];
+  }
+
+  async function fetchJsonWithTimeout(url, timeoutMs = 6000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function fetchSingleStockQuote(market, symbol) {
+    const candidates = buildYahooSymbols(market, symbol);
+    for (const yahooSym of candidates) {
+      const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?interval=1d&range=1d`;
+      const proxyUrls = [
+        `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
+      ];
+
+      for (const proxyUrl of proxyUrls) {
+        try {
+          const data = await fetchJsonWithTimeout(proxyUrl, 6000);
+          const price = data && data.chart && Array.isArray(data.chart.result) && data.chart.result[0] && data.chart.result[0].meta
+            ? data.chart.result[0].meta.regularMarketPrice
+            : null;
+          if (typeof price === 'number' && Number.isFinite(price) && price > 0) {
+            return price;
+          }
+        } catch {
+          // 單一轉接失敗時自動嘗試下一個備援來源
+        }
+      }
+    }
+    return null;
+  }
+
+  async function updateSymbolCurrentPrice(market, symbol, newPrice, updatedAt) {
+    const upperSym = String(symbol || '').trim().toUpperCase();
+    const { doc, setDoc } = state.sdk.firestore;
+    const targets = state.stocks.filter(
+      (lot) => (lot.market === 'US' ? 'US' : 'TW') === market && String(lot.symbol || '').trim().toUpperCase() === upperSym
+    );
+
+    await Promise.all(targets.map(async (lot) => {
+      lot.currentPrice = newPrice;
+      lot.priceUpdatedAt = updatedAt;
+      const { id, ...payload } = lot;
+      await setDoc(doc(state.db, 'stocks', id), payload, { merge: true });
+    }));
+  }
+
+  async function refreshAllStockPrices({ silent = false } = {}) {
+    if (!canWrite() || state.stocks.length === 0) return;
+
+    const uniqueMap = new Map();
+    state.stocks.forEach((lot) => {
+      const market = lot.market === 'US' ? 'US' : 'TW';
+      const symbol = String(lot.symbol || '').trim().toUpperCase();
+      if (symbol) uniqueMap.set(`${market}:${symbol}`, { market, symbol });
+    });
+
+    const items = Array.from(uniqueMap.values());
+    if (items.length === 0) return;
+
+    dom.btnRefreshStockPrices.disabled = true;
+    dom.btnRefreshStockPrices.textContent = '更新中...';
+    if (!silent) {
+      dom.stockPriceStatus.textContent = '正在抓取最新股價...';
+    }
+
+    let successCount = 0;
+    let failCount = 0;
+    const nowIso = new Date().toISOString();
+
+    try {
+      await Promise.all(items.map(async ({ market, symbol }) => {
+        const quote = await fetchSingleStockQuote(market, symbol);
+        if (typeof quote === 'number' && Number.isFinite(quote) && quote > 0) {
+          await updateSymbolCurrentPrice(market, symbol, quote, nowIso);
+          successCount += 1;
+        } else {
+          failCount += 1;
+        }
+      }));
+
+      const timeStr = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+      if (failCount === 0) {
+        dom.stockPriceStatus.textContent = `最後更新：${timeStr}（已更新 ${successCount} 檔）`;
+      } else if (successCount > 0) {
+        dom.stockPriceStatus.textContent = `最後更新：${timeStr}（成功 ${successCount} 檔，${failCount} 檔連線失敗已保留原現價）`;
+      } else {
+        dom.stockPriceStatus.textContent = `報價暫時無法連線，已保留上次儲存的現價（${timeStr}）`;
+      }
+
+      renderDashboardAndOverview();
+    } finally {
+      dom.btnRefreshStockPrices.disabled = false;
+      dom.btnRefreshStockPrices.textContent = '🔄 更新最新股價';
     }
   }
 
@@ -1385,6 +1608,7 @@
 
     dom.formStockLot.addEventListener('submit', handleSubmitStock);
     dom.btnCancelStockEdit.addEventListener('click', cancelEditStock);
+    dom.btnRefreshStockPrices.addEventListener('click', () => refreshAllStockPrices({ silent: false }));
 
     dom.selectFxCurrency.addEventListener('change', () => {
       if (!state.editingFxId) {
@@ -1406,6 +1630,9 @@
         await loadAccessControlAndResolveRole(state.user);
         await loadAllCollections();
         renderAll();
+        if (canWrite() && state.stocks.length > 0) {
+          refreshAllStockPrices({ silent: true });
+        }
       });
     } catch (err) {
       console.error('[Init] 初始化 Firebase 失敗:', err);

@@ -635,3 +635,41 @@ button:disabled {
   padding-top: 12px;
   border-top: 2px dashed var(--border);
 }
+
+/* 股票現價自動更新與手動改價 */
+.stock-price-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stock-price-status {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.stock-pnl-positive {
+  color: #BE123C;
+  font-weight: 700;
+}
+
+.stock-pnl-negative {
+  color: #15803D;
+  font-weight: 700;
+}
+
+.manual-price-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.manual-price-input {
+  width: 105px;
+  min-height: 34px !important;
+  padding: 4px 8px !important;
+  font-size: 0.86rem !important;
+}

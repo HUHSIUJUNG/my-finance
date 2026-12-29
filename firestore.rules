@@ -17,6 +17,10 @@ service cloud.firestore {
       return request.auth.token.email.lower();
     }
 
+    function ownerEmail() {
+      return 'xiurong913@gmail.com';
+    }
+
     function configPath() {
       return /databases/$(database)/documents/accessControl/config;
     }
@@ -27,8 +31,10 @@ service cloud.firestore {
 
     function isOwner() {
       return hasVerifiedEmail()
-        && hasConfig()
-        && get(configPath()).data.ownerUid == request.auth.uid;
+        && (
+          userEmail() == ownerEmail()
+          || (hasConfig() && get(configPath()).data.ownerUid == request.auth.uid)
+        );
     }
 
     function getWhitelistRole() {
@@ -56,13 +62,11 @@ service cloud.firestore {
       allow read: if isSignedIn() && (
         isOwner()
         || getWhitelistRole() in ['read', 'write']
-        || (hasVerifiedEmail() && resource.data.ownerUid == request.auth.uid)
       );
-      allow create: if hasVerifiedEmail()
+      allow create: if isOwner()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.whitelist is map;
       allow update: if isOwner()
-        && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.whitelist is map;
       allow delete: if false;
     }

@@ -5,4 +5,4 @@ const firebaseConfig = {
     storageBucket: "travel-5cd78.firebasestorage.app",
     messagingSenderId: "776808904674",
     appId: "1:776808904674:web:6367b36c8a07e63a9eabbb"
-  };
+  }; 

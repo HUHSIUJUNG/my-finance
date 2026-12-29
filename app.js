@@ -3,6 +3,7 @@
 
   const FIREBASE_SDK_VERSION = '11.10.0';
   const FIREBASE_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+  const OWNER_EMAIL = 'xiurong913@gmail.com';
   const DEFAULT_WHITELIST = {
     'willy117@gmail.com': 'write'
   };
@@ -98,6 +99,18 @@
     state.db = firestoreMod.getFirestore(state.app);
   }
 
+  function normalizeWhitelistMap(rawMap) {
+    const normalized = {};
+    if (!rawMap || typeof rawMap !== 'object') return normalized;
+    Object.entries(rawMap).forEach(([key, val]) => {
+      const email = normalizeEmail(key);
+      if (email) {
+        normalized[email] = val === 'read' ? 'read' : 'write';
+      }
+    });
+    return normalized;
+  }
+
   async function loadAccessControlAndResolveRole(user) {
     if (!user) {
       state.role = 'guest';
@@ -114,13 +127,13 @@
         const data = snap.data();
         state.accessConfig = {
           ownerUid: data.ownerUid || null,
-          ownerEmail: data.ownerEmail ? normalizeEmail(data.ownerEmail) : null,
-          whitelist: data.whitelist && typeof data.whitelist === 'object' ? { ...data.whitelist } : {}
+          ownerEmail: data.ownerEmail ? normalizeEmail(data.ownerEmail) : OWNER_EMAIL,
+          whitelist: normalizeWhitelistMap(data.whitelist)
         };
-      } else if (email && email !== 'willy117@gmail.com') {
+      } else if (email === OWNER_EMAIL) {
         const initialConfig = {
           ownerUid: user.uid,
-          ownerEmail: email,
+          ownerEmail: OWNER_EMAIL,
           whitelist: { ...DEFAULT_WHITELIST },
           updatedAt: new Date().toISOString()
         };
@@ -129,17 +142,23 @@
       } else {
         state.accessConfig = {
           ownerUid: null,
-          ownerEmail: null,
+          ownerEmail: OWNER_EMAIL,
           whitelist: { ...DEFAULT_WHITELIST }
         };
       }
     } catch (err) {
-      console.warn('[Auth] 無法讀取 accessControl/config（可能為未授權帳號）:', err);
-      state.role = 'denied';
+      console.warn('[Auth] 無法讀取 accessControl/config:', err);
+      if (email === OWNER_EMAIL) {
+        state.role = 'owner';
+      } else if (DEFAULT_WHITELIST[email]) {
+        state.role = DEFAULT_WHITELIST[email];
+      } else {
+        state.role = 'denied';
+      }
       return;
     }
 
-    if (state.accessConfig.ownerUid === user.uid) {
+    if (email === OWNER_EMAIL || (state.accessConfig.ownerUid && state.accessConfig.ownerUid === user.uid)) {
       state.role = 'owner';
       return;
     }
@@ -392,7 +411,7 @@
       return;
     }
 
-    if (email === state.accessConfig.ownerEmail) {
+    if (email === OWNER_EMAIL || email === normalizeEmail(state.accessConfig.ownerEmail)) {
       dom.whitelistError.textContent = '擁有者本人已具備完整權限，無需重複加入白名單';
       return;
     }

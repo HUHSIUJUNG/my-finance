@@ -1,8 +1,8 @@
 const firebaseConfig = {
-    apiKey: "AIzaSyDIP7axBZEIOEgQbUqncCg6xf3Fsm74-sg",
-    authDomain: "my-finance-a0f81.firebaseapp.com",
-    projectId: "my-finance-a0f81",
-    storageBucket: "my-finance-a0f81.firebasestorage.app",
-    messagingSenderId: "261660106508",
-    appId: "1:261660106508:web:7e50dada3c4ab824363329"
+    apiKey: "AIzaSyDzppjWVpyfwMeSDFPCFIw6Lz22QU1z1gM",
+    authDomain: "travel-5cd78.firebaseapp.com",
+    projectId: "travel-5cd78",
+    storageBucket: "travel-5cd78.firebasestorage.app",
+    messagingSenderId: "776808904674",
+    appId: "1:776808904674:web:6367b36c8a07e63a9eabbb"
   };

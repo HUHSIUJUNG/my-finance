@@ -1,0 +1,19 @@
+# 環境變數與私密金鑰（嚴禁推送至公開 GitHub Repo）
+.env
+.env.*
+*.env
+*serviceAccount*.json
+*service-account*.json
+serviceAccountKey.json
+firebase-adminsdk-*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# 系統與開發工具暫存
+node_modules/
+.DS_Store
+Thumbs.db
+.firebase/
+firebase-debug.log

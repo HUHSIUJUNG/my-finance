@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 必須為已登入且 Email 經過驗證的 Google 帳號
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() > 0;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function configPath() {
+      return /databases/$(database)/documents/accessControl/config;
+    }
+
+    function hasConfig() {
+      return exists(configPath());
+    }
+
+    function isOwner() {
+      return hasVerifiedEmail()
+        && hasConfig()
+        && get(configPath()).data.ownerUid == request.auth.uid;
+    }
+
+    function getWhitelistRole() {
+      return !hasVerifiedEmail() ? 'none'
+        : hasConfig()
+          ? (
+              get(configPath()).data.whitelist is map
+              && userEmail() in get(configPath()).data.whitelist
+                ? get(configPath()).data.whitelist[userEmail()]
+                : 'none'
+            )
+          : (userEmail() == 'willy117@gmail.com' ? 'write' : 'none');
+    }
+
+    function canReadSystemData() {
+      return isOwner() || getWhitelistRole() in ['read', 'write'];
+    }
+
+    function canWriteSystemData() {
+      return isOwner() || getWhitelistRole() == 'write';
+    }
+
+    // 權限設定文件：僅擁有者可修改白名單與切換讀寫權限
+    match /accessControl/config {
+      allow read: if isSignedIn() && (
+        isOwner()
+        || getWhitelistRole() in ['read', 'write']
+        || (hasVerifiedEmail() && resource.data.ownerUid == request.auth.uid)
+      );
+      allow create: if hasVerifiedEmail()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.whitelist is map;
+      allow update: if isOwner()
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.whitelist is map;
+      allow delete: if false;
+    }
+
+    // 系統金融與資產資料（收支、股票、外幣、分期試算、帳戶、預算等）
+    match /{collectionName}/{docId} {
+      allow read: if canReadSystemData()
+        && collectionName in [
+          'transactions',
+          'stocks',
+          'fxAssets',
+          'installments',
+          'accounts',
+          'categories',
+          'budgets',
+          'snapshots'
+        ];
+      allow write: if canWriteSystemData()
+        && collectionName in [
+          'transactions',
+          'stocks',
+          'fxAssets',
+          'installments',
+          'accounts',
+          'categories',
+          'budgets',
+          'snapshots'
+        ];
+    }
+
+    // 預設拒絕所有其他未授權存取
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

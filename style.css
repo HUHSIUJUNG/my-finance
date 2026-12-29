@@ -1129,3 +1129,109 @@ button:disabled {
   color: var(--text-main);
   line-height: 1.45;
 }
+
+/* 持股股息與被動收入估算面板 */
+.card-dividend {
+  border-color: var(--macaron-yellow-border);
+}
+
+.dividend-kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+@media (min-width: 720px) {
+  .dividend-kpi-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.dividend-meta-note {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.dividend-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background-color: var(--bg-subtle);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  margin-bottom: 14px;
+}
+
+.dividend-main-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 820px) {
+  .dividend-main-grid {
+    grid-template-columns: 1.2fr 1fr;
+  }
+}
+
+.dividend-list-panel {
+  min-width: 0;
+}
+
+.dividend-stock-item {
+  background-color: var(--bg-subtle);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dividend-stock-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dividend-market-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background-color: #E0F2FE;
+  color: #0369A1;
+}
+
+.dividend-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.dividend-unit-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dividend-chart-panel {
+  border-color: var(--macaron-yellow-border);
+}
+
+.dividend-chart-wrap {
+  position: relative;
+  width: 100%;
+  height: 260px;
+}

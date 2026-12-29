@@ -23,7 +23,9 @@
   const DEFAULT_ALLOCATION_TARGETS = { cash: 10, tw: 30, us: 50, fx: 10 };
   const HEALTH_OPTIONS_STORAGE_KEY = 'wealthnote_health_options';
   const HEALTH_THRESHOLDS_STORAGE_KEY = 'wealthnote_health_thresholds';
+  const DIVIDEND_SETTINGS_STORAGE_KEY = 'wealthnote_dividend_settings';
   const DEFAULT_HEALTH_OPTIONS = { includeFx: false, customMonthlyExpense: '' };
+  const DEFAULT_DIVIDEND_SETTINGS = { includeUsTax: false, customMonthlyExpense: '', entries: {} };
   const DEFAULT_HEALTH_THRESHOLDS = {
     savingsGreen: 20,
     savingsOrange: 10,
@@ -105,7 +107,9 @@
     allocationTargets: { ...DEFAULT_ALLOCATION_TARGETS },
     allocationChartInstance: null,
     healthOptions: { ...DEFAULT_HEALTH_OPTIONS },
-    healthThresholds: { ...DEFAULT_HEALTH_THRESHOLDS }
+    healthThresholds: { ...DEFAULT_HEALTH_THRESHOLDS },
+    dividendSettings: { includeUsTax: false, customMonthlyExpense: '', entries: {} },
+    dividendChartInstance: null
   };
 
   const dom = {
@@ -240,6 +244,20 @@
     thEmergencyOrange: document.getElementById('thEmergencyOrange'),
     thEmergencyError: document.getElementById('thEmergencyError'),
     healthCardsGrid: document.getElementById('healthCardsGrid'),
+
+    divAnnualTotal: document.getElementById('divAnnualTotal'),
+    divMonthlyAvg: document.getElementById('divMonthlyAvg'),
+    divCoverageRate: document.getElementById('divCoverageRate'),
+    divCoverageNote: document.getElementById('divCoverageNote'),
+    chkDivUsTax: document.getElementById('chkDivUsTax'),
+    inputDivCustomExpense: document.getElementById('inputDivCustomExpense'),
+    divCustomExpenseError: document.getElementById('divCustomExpenseError'),
+    btnResetDividend: document.getElementById('btnResetDividend'),
+    divEmptyState: document.getElementById('divEmptyState'),
+    divUsdWarning: document.getElementById('divUsdWarning'),
+    dividendMainGrid: document.getElementById('dividendMainGrid'),
+    dividendStockList: document.getElementById('dividendStockList'),
+    dividendBarChart: document.getElementById('dividendBarChart'),
 
     permissionCard: document.getElementById('permissionCard'),
     ownerEmailDisplay: document.getElementById('ownerEmailDisplay'),
@@ -943,6 +961,101 @@
       neutralCount,
       summaryCountsText,
       summaryComment
+    };
+  }
+
+  /**
+   * 獨立配息輸入驗證純函式（不操作 DOM）
+   */
+  function validateDividendInput(mode, rawValue) {
+    const str = rawValue === null || rawValue === undefined ? '' : String(rawValue).trim();
+    if (str === '') {
+      return { valid: true, error: '', value: 0 };
+    }
+    const num = Number(str);
+    if (!Number.isFinite(num) || num < 0) {
+      return { valid: false, error: '請輸入大於或等於 0 的數字', value: 0 };
+    }
+    if (mode === 'yield' && num > 100) {
+      return { valid: false, error: '殖利率須介於 0 到 100 之間，請確認是否誤選單位', value: 0 };
+    }
+    return { valid: true, error: '', value: num };
+  }
+
+  /**
+   * 獨立持股股息與被動收入計算純函式（不操作 DOM，不修改原陣列）
+   */
+  function calculateDividendSummary(stockSummaries, dividendEntries, options, usdRate, totalExpense) {
+    const list = Array.isArray(stockSummaries) ? stockSummaries : [];
+    const entries = dividendEntries && typeof dividendEntries === 'object' ? dividendEntries : {};
+    const includeUsTax = Boolean(options && options.includeUsTax);
+    const taxFactor = includeUsTax ? 0.7 : 1;
+
+    const hasValidUsdRate = typeof usdRate === 'number' && Number.isFinite(usdRate) && usdRate > 0;
+    const hasUsStocks = list.some((s) => s.market === 'US');
+    const missingUsdRate = hasUsStocks && !hasValidUsdRate;
+
+    const customExpRaw = options && options.customMonthlyExpense !== undefined && options.customMonthlyExpense !== null
+      ? String(options.customMonthlyExpense).trim()
+      : '';
+    const customExpNum = customExpRaw !== '' ? Number(customExpRaw) : NaN;
+    const hasValidCustomExp = customExpRaw !== '' && Number.isInteger(customExpNum) && customExpNum > 0;
+    const monthlyExpenseBase = hasValidCustomExp ? customExpNum : (Number(totalExpense) || 0);
+
+    const itemsWithoutShare = list.map((s) => {
+      const key = `${s.market}:${s.symbol}`;
+      const entry = entries[key] || { mode: 'perShare', value: '' };
+      const mode = entry.mode === 'yield' ? 'yield' : 'perShare';
+      const check = validateDividendInput(mode, entry.value);
+      const val = check.valid ? check.value : 0;
+
+      let annualTwd = 0;
+      if (mode === 'perShare') {
+        if (s.market === 'US') {
+          annualTwd = hasValidUsdRate
+            ? Math.round(s.totalShares * val * usdRate * taxFactor)
+            : 0;
+        } else {
+          annualTwd = Math.round(s.totalShares * val);
+        }
+      } else {
+        const factor = s.market === 'US' ? taxFactor : 1;
+        annualTwd = Math.round(s.marketValueTwd * (val / 100) * factor);
+      }
+
+      return {
+        key,
+        market: s.market,
+        symbol: s.symbol,
+        name: s.name,
+        totalShares: s.totalShares,
+        marketValueTwd: s.marketValueTwd,
+        mode,
+        rawValue: entry.value !== undefined && entry.value !== null ? String(entry.value) : '',
+        annualTwd
+      };
+    });
+
+    const totalAnnualTwd = itemsWithoutShare.reduce((sum, item) => sum + item.annualTwd, 0);
+    const items = itemsWithoutShare.map((item) => ({
+      ...item,
+      contributionPercent: totalAnnualTwd > 0 ? (item.annualTwd / totalAnnualTwd) * 100 : 0
+    }));
+
+    const monthlyAvgTwd = Math.round(totalAnnualTwd / 12);
+    const coveragePercent = monthlyExpenseBase > 0
+      ? ((totalAnnualTwd / 12) / monthlyExpenseBase) * 100
+      : null;
+
+    return {
+      items,
+      totalAnnualTwd,
+      monthlyAvgTwd,
+      coveragePercent,
+      monthlyExpenseBase,
+      usdRate: hasValidUsdRate ? usdRate : null,
+      includeUsTax,
+      missingUsdRate
     };
   }
 
@@ -1834,6 +1947,242 @@
     });
   }
 
+  function destroyDividendChart() {
+    if (state.dividendChartInstance) {
+      state.dividendChartInstance.destroy();
+      state.dividendChartInstance = null;
+    }
+  }
+
+  function loadDividendSettings() {
+    try {
+      const raw = localStorage.getItem(DIVIDEND_SETTINGS_STORAGE_KEY);
+      if (!raw) return { includeUsTax: false, customMonthlyExpense: '', entries: {} };
+      const parsed = JSON.parse(raw);
+      return {
+        includeUsTax: Boolean(parsed.includeUsTax),
+        customMonthlyExpense: parsed.customMonthlyExpense ? String(parsed.customMonthlyExpense) : '',
+        entries: parsed.entries && typeof parsed.entries === 'object' ? { ...parsed.entries } : {}
+      };
+    } catch {
+      return { includeUsTax: false, customMonthlyExpense: '', entries: {} };
+    }
+  }
+
+  function saveDividendSettings(settings) {
+    try {
+      localStorage.setItem(DIVIDEND_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    } catch (err) {
+      console.warn('[Dividend] 儲存配息設定失敗:', err);
+    }
+  }
+
+  function syncDividendOptionInputsFromState() {
+    dom.chkDivUsTax.checked = Boolean(state.dividendSettings.includeUsTax);
+    dom.inputDivCustomExpense.value = state.dividendSettings.customMonthlyExpense || '';
+    dom.divCustomExpenseError.textContent = '';
+  }
+
+  function renderDividendBarChart(divResult) {
+    destroyDividendChart();
+    if (typeof window.Chart !== 'function' || divResult.items.length === 0) return;
+
+    const palette = ['#FF8FA3', '#7DD3FC', '#6EE7B7', '#C4B5FD', '#FDE047', '#F9A8D4'];
+    state.dividendChartInstance = new window.Chart(dom.dividendBarChart, {
+      type: 'bar',
+      data: {
+        labels: divResult.items.map((item) => item.symbol),
+        datasets: [{
+          label: '預估年領股息 (TWD)',
+          data: divResult.items.map((item) => item.annualTwd),
+          backgroundColor: divResult.items.map((_, idx) => palette[idx % palette.length]),
+          borderRadius: 10
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label(ctx) {
+                const item = divResult.items[ctx.dataIndex];
+                if (!item) return '';
+                return `${item.symbol} ${item.name}：${item.annualTwd.toLocaleString('zh-TW')} 元（佔 ${item.contributionPercent.toFixed(1)}%）`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#3D3430', font: { weight: 'bold' } },
+            grid: { display: false }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: '#786B65' },
+            grid: { color: 'rgba(61, 52, 48, 0.08)' }
+          }
+        }
+      }
+    });
+  }
+
+  function updateDividendKpisAndOutputs(txSummary, stockSummary, usdRate) {
+    const divResult = calculateDividendSummary(
+      stockSummary.summaries,
+      state.dividendSettings.entries,
+      state.dividendSettings,
+      usdRate,
+      txSummary.totalExpense
+    );
+
+    dom.divAnnualTotal.textContent = `${divResult.totalAnnualTwd.toLocaleString('zh-TW')} 元`;
+    dom.divMonthlyAvg.textContent = `${divResult.monthlyAvgTwd.toLocaleString('zh-TW')} 元`;
+
+    const taxLabel = divResult.includeUsTax ? '已扣美股 30% 預扣稅' : '稅前估算';
+    const usdLabel = divResult.usdRate !== null ? `USD/TWD ${divResult.usdRate}` : 'USD 匯率暫缺';
+
+    if (divResult.coveragePercent === null) {
+      dom.divCoverageRate.textContent = '—';
+      dom.divCoverageNote.textContent = `目前月支出為 0，暫無法計算覆蓋率 ｜ ${usdLabel} ｜ ${taxLabel}`;
+    } else {
+      dom.divCoverageRate.textContent = `${divResult.coveragePercent.toFixed(1)}%`;
+      dom.divCoverageNote.textContent = `月支出基準 ${divResult.monthlyExpenseBase.toLocaleString('zh-TW')} 元 ｜ ${usdLabel} ｜ ${taxLabel}`;
+    }
+
+    if (divResult.missingUsdRate) {
+      dom.divUsdWarning.textContent = '缺乏 USD 匯率，暫無法換算美股股息，請先於「外幣持倉」確認 USD 參考匯率。';
+      dom.divUsdWarning.style.display = 'block';
+    } else {
+      dom.divUsdWarning.style.display = 'none';
+    }
+
+    divResult.items.forEach((item) => {
+      const outEl = dom.dividendStockList.querySelector(`[data-div-output="${item.key}"]`);
+      if (outEl) {
+        outEl.textContent = `預估年領：${item.annualTwd.toLocaleString('zh-TW')} 元（佔總股息 ${item.contributionPercent.toFixed(1)}%）`;
+      }
+    });
+
+    renderDividendBarChart(divResult);
+  }
+
+  function renderDividendSection(txSummary, stockSummary, usdRate) {
+    const summaries = stockSummary.summaries || [];
+    if (summaries.length === 0) {
+      destroyDividendChart();
+      dom.divEmptyState.style.display = 'block';
+      dom.dividendMainGrid.style.display = 'none';
+      clearElement(dom.dividendStockList);
+      updateDividendKpisAndOutputs(txSummary, stockSummary, usdRate);
+      return;
+    }
+
+    dom.divEmptyState.style.display = 'none';
+    dom.dividendMainGrid.style.display = 'grid';
+
+    clearElement(dom.dividendStockList);
+    summaries.forEach((s) => {
+      const key = `${s.market}:${s.symbol}`;
+      const savedEntry = state.dividendSettings.entries[key] || { mode: 'perShare', value: '' };
+      const mode = savedEntry.mode === 'yield' ? 'yield' : 'perShare';
+
+      const card = document.createElement('div');
+      card.className = 'dividend-stock-item';
+
+      const header = document.createElement('div');
+      header.className = 'dividend-stock-header';
+
+      const title = document.createElement('div');
+      title.className = 'data-row-main';
+      title.textContent = `${s.symbol} ${s.name}`;
+
+      const badge = document.createElement('span');
+      badge.className = 'dividend-market-badge';
+      badge.textContent = s.market === 'US' ? '美股' : '台股';
+
+      header.appendChild(title);
+      header.appendChild(badge);
+
+      const meta = document.createElement('div');
+      meta.className = 'data-row-sub';
+      meta.textContent = `總股數：${s.totalShares} ｜ 目前台幣市值：${s.marketValueTwd.toLocaleString('zh-TW')} 元`;
+
+      const inputRow = document.createElement('div');
+      inputRow.className = 'dividend-input-row';
+
+      const modeSelect = document.createElement('select');
+      const optPerShare = document.createElement('option');
+      optPerShare.value = 'perShare';
+      optPerShare.textContent = '每股年配息';
+      const optYield = document.createElement('option');
+      optYield.value = 'yield';
+      optYield.textContent = '現金殖利率 (%)';
+      modeSelect.appendChild(optPerShare);
+      modeSelect.appendChild(optYield);
+      modeSelect.value = mode;
+
+      const valInput = document.createElement('input');
+      valInput.type = 'number';
+      valInput.min = '0';
+      valInput.step = 'any';
+      valInput.placeholder = '0';
+      valInput.value = savedEntry.value !== undefined && savedEntry.value !== null ? String(savedEntry.value) : '';
+      valInput.style.width = '120px';
+
+      const unitLabel = document.createElement('span');
+      unitLabel.className = 'dividend-unit-label';
+      const getUnitText = (m) => (m === 'yield' ? '%' : (s.market === 'US' ? '美元／股（USD）' : '元／股（TWD）'));
+      unitLabel.textContent = getUnitText(mode);
+
+      const errorDiv = document.createElement('div');
+      errorDiv.className = 'field-error';
+
+      const outputDiv = document.createElement('div');
+      outputDiv.className = 'data-row-sub';
+      outputDiv.setAttribute('data-div-output', key);
+
+      const handleEntryChange = () => {
+        const curMode = modeSelect.value === 'yield' ? 'yield' : 'perShare';
+        unitLabel.textContent = getUnitText(curMode);
+        const check = validateDividendInput(curMode, valInput.value);
+        if (!check.valid) {
+          errorDiv.textContent = check.error;
+          return;
+        }
+        errorDiv.textContent = '';
+        state.dividendSettings.entries[key] = {
+          mode: curMode,
+          value: valInput.value.trim()
+        };
+        saveDividendSettings(state.dividendSettings);
+
+        const latestTxSummary = calculateTransactionSummary(state.transactions);
+        const latestUsd = getUsdToTwdRate(state.fxAssets);
+        const latestStocks = aggregateStocksBySymbol(state.stocks, latestUsd);
+        updateDividendKpisAndOutputs(latestTxSummary, latestStocks, latestUsd);
+      };
+
+      modeSelect.addEventListener('change', handleEntryChange);
+      valInput.addEventListener('input', handleEntryChange);
+
+      inputRow.appendChild(modeSelect);
+      inputRow.appendChild(valInput);
+      inputRow.appendChild(unitLabel);
+
+      card.appendChild(header);
+      card.appendChild(meta);
+      card.appendChild(inputRow);
+      card.appendChild(errorDiv);
+      card.appendChild(outputDiv);
+      dom.dividendStockList.appendChild(card);
+    });
+
+    updateDividendKpisAndOutputs(txSummary, stockSummary, usdRate);
+  }
+
   function renderGoalsSection(overview, txSummary) {
     clearElement(dom.goalsListContainer);
     if (state.goals.length === 0) {
@@ -2078,6 +2427,7 @@
     renderAllocationSection(txSummary, stockSummary, fxSummary);
     renderGoalsSection(overview, txSummary);
     renderHealthCheckSection(txSummary, overview, fxSummary);
+    renderDividendSection(txSummary, stockSummary, usdRate);
     renderInstallmentsSection();
   }
 
@@ -2087,6 +2437,7 @@
     if (state.role === 'guest') {
       destroyCharts();
       destroyAllocationChart();
+      destroyDividendChart();
       dom.accessNoticeTitle.textContent = '請先登入 Google 帳號';
       dom.accessNoticeDesc.textContent = '本系統僅限擁有者與授權白名單帳號存取，未登入或未授權帳號一律禁止讀寫。';
       dom.accessNoticeCard.style.display = 'block';
@@ -2098,6 +2449,7 @@
     if (state.role === 'denied') {
       destroyCharts();
       destroyAllocationChart();
+      destroyDividendChart();
       dom.accessNoticeTitle.textContent = '存取被拒（未在授權白名單內）';
       dom.accessNoticeDesc.textContent = `帳號 ${state.user ? state.user.email : ''} 未獲得系統擁有者授權，無法讀取或寫入任何資料。`;
       dom.accessNoticeCard.style.display = 'block';
@@ -2867,6 +3219,53 @@
       saveHealthThresholds(state.healthThresholds);
       syncHealthInputsFromState();
       rerenderHealthOnly();
+    });
+
+    state.dividendSettings = loadDividendSettings();
+    syncDividendOptionInputsFromState();
+
+    const rerenderDividendOnly = () => {
+      const txSummary = calculateTransactionSummary(state.transactions);
+      const usdRate = getUsdToTwdRate(state.fxAssets);
+      const stockSummary = aggregateStocksBySymbol(state.stocks, usdRate);
+      updateDividendKpisAndOutputs(txSummary, stockSummary, usdRate);
+    };
+
+    dom.chkDivUsTax.addEventListener('change', () => {
+      state.dividendSettings.includeUsTax = dom.chkDivUsTax.checked;
+      saveDividendSettings(state.dividendSettings);
+      rerenderDividendOnly();
+    });
+
+    dom.inputDivCustomExpense.addEventListener('input', () => {
+      const raw = dom.inputDivCustomExpense.value.trim();
+      if (raw === '') {
+        dom.divCustomExpenseError.textContent = '';
+        state.dividendSettings.customMonthlyExpense = '';
+        saveDividendSettings(state.dividendSettings);
+        rerenderDividendOnly();
+        return;
+      }
+      const num = Number(raw);
+      if (!Number.isInteger(num) || num <= 0) {
+        dom.divCustomExpenseError.textContent = '請輸入大於 0 的正整數（留空則沿用目前總支出）';
+        return;
+      }
+      dom.divCustomExpenseError.textContent = '';
+      state.dividendSettings.customMonthlyExpense = raw;
+      saveDividendSettings(state.dividendSettings);
+      rerenderDividendOnly();
+    });
+
+    dom.btnResetDividend.addEventListener('click', () => {
+      if (!window.confirm('確定要重設所有配息試算條件嗎？')) return;
+      state.dividendSettings = { includeUsTax: false, customMonthlyExpense: '', entries: {} };
+      saveDividendSettings(state.dividendSettings);
+      syncDividendOptionInputsFromState();
+      const txSummary = calculateTransactionSummary(state.transactions);
+      const usdRate = getUsdToTwdRate(state.fxAssets);
+      const stockSummary = aggregateStocksBySymbol(state.stocks, usdRate);
+      renderDividendSection(txSummary, stockSummary, usdRate);
     });
 
     dom.btnGoogleAuth.addEventListener('click', handleGoogleAuth);

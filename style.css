@@ -673,3 +673,23 @@ button:disabled {
   padding: 4px 8px !important;
   font-size: 0.86rem !important;
 }
+
+/* 收支多條件篩選工具列與即時小計 */
+.tx-filter-card {
+  background-color: #FFFDF9;
+  border: 2px solid var(--macaron-yellow-border);
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.tx-filter-summary-bar {
+  background-color: #FEF9C3;
+  border: 1.5px solid var(--macaron-yellow-border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+}

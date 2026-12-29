@@ -127,6 +127,62 @@
           </div>
         </form>
 
+        <!-- 收支多條件篩選、搜尋與即時小計（唯讀帳號亦可使用） -->
+        <div class="tx-filter-card" id="txFilterCard">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="txFilterStartDate">開始日期</label>
+              <input type="date" id="txFilterStartDate">
+            </div>
+            <div class="form-group">
+              <label for="txFilterEndDate">結束日期</label>
+              <input type="date" id="txFilterEndDate">
+            </div>
+            <div class="form-group">
+              <label for="txFilterType">收支類型</label>
+              <select id="txFilterType">
+                <option value="all" selected>全部</option>
+                <option value="income">收入</option>
+                <option value="expense">支出</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="txFilterCategory">分類</label>
+              <select id="txFilterCategory">
+                <option value="all" selected>全部</option>
+                <option value="薪資">💵 薪資</option>
+                <option value="獎金">🎁 獎金</option>
+                <option value="餐飲">🍜 餐飲</option>
+                <option value="交通">🚌 交通</option>
+                <option value="服飾">👗 服飾</option>
+                <option value="娛樂">🎤 娛樂</option>
+                <option value="禮物">🎁 禮物</option>
+                <option value="居住">🏠 居住</option>
+                <option value="其他">✨ 其他</option>
+              </select>
+            </div>
+            <div class="form-group flex-2">
+              <label for="txFilterKeyword">關鍵字搜尋</label>
+              <input type="text" id="txFilterKeyword" placeholder="搜尋項目名稱…" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="txFilterSort">排序方式</label>
+              <select id="txFilterSort">
+                <option value="date_desc" selected>日期由新到舊</option>
+                <option value="date_asc">日期由舊到新</option>
+                <option value="amount_desc">金額由大到小</option>
+                <option value="amount_asc">金額由小到大</option>
+              </select>
+            </div>
+            <div class="form-group form-btn-align">
+              <button type="button" class="btn btn-secondary" id="btnResetTxFilter">重設條件</button>
+            </div>
+          </div>
+          <div id="txFilterDateError" class="field-error" aria-live="polite"></div>
+        </div>
+
+        <div id="txFilterSummaryBar" class="tx-filter-summary-bar" aria-live="polite"></div>
+
         <div id="txListContainer" class="data-list" aria-live="polite"></div>
       </section>
 

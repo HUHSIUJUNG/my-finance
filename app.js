@@ -106,6 +106,15 @@
     txFormError: document.getElementById('txFormError'),
     btnCancelTxEdit: document.getElementById('btnCancelTxEdit'),
     btnAddTx: document.getElementById('btnAddTx'),
+    txFilterStartDate: document.getElementById('txFilterStartDate'),
+    txFilterEndDate: document.getElementById('txFilterEndDate'),
+    txFilterType: document.getElementById('txFilterType'),
+    txFilterCategory: document.getElementById('txFilterCategory'),
+    txFilterKeyword: document.getElementById('txFilterKeyword'),
+    txFilterSort: document.getElementById('txFilterSort'),
+    btnResetTxFilter: document.getElementById('btnResetTxFilter'),
+    txFilterDateError: document.getElementById('txFilterDateError'),
+    txFilterSummaryBar: document.getElementById('txFilterSummaryBar'),
     txListContainer: document.getElementById('txListContainer'),
 
     chartsEmptyState: document.getElementById('chartsEmptyState'),
@@ -221,6 +230,75 @@
       totalExpense,
       netBalance: totalIncome - totalExpense,
       expenseByCategory
+    };
+  }
+
+  /**
+   * 獨立收支多條件篩選與排序純函式（不操作 DOM，不修改原陣列）
+   */
+  function filterAndSortTransactions(transactions, criteria = {}) {
+    const list = Array.isArray(transactions) ? transactions : [];
+    const startDate = typeof criteria.startDate === 'string' ? criteria.startDate.trim() : '';
+    const endDate = typeof criteria.endDate === 'string' ? criteria.endDate.trim() : '';
+    const hasInvalidDateRange = Boolean(startDate && endDate && startDate > endDate);
+
+    const type = criteria.type || 'all';
+    const category = criteria.category || 'all';
+    const keyword = typeof criteria.keyword === 'string' ? criteria.keyword.trim().toLowerCase() : '';
+    const sortBy = criteria.sortBy || 'date_desc';
+
+    const filtered = list.filter((tx) => {
+      const txType = tx.type === 'income' ? 'income' : 'expense';
+      const txDate = String(tx.date || '');
+
+      if (!hasInvalidDateRange) {
+        if (startDate && (!txDate || txDate < startDate)) return false;
+        if (endDate && (!txDate || txDate > endDate)) return false;
+      }
+
+      if (type !== 'all' && txType !== type) return false;
+      if (category !== 'all' && (tx.category || '其他') !== category) return false;
+
+      if (keyword) {
+        const title = String(tx.title || '').toLowerCase();
+        if (!title.includes(keyword)) return false;
+      }
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'date_asc') {
+        return String(a.date || '').localeCompare(String(b.date || ''));
+      }
+      if (sortBy === 'amount_desc') {
+        return (Number(b.amount) || 0) - (Number(a.amount) || 0);
+      }
+      if (sortBy === 'amount_asc') {
+        return (Number(a.amount) || 0) - (Number(b.amount) || 0);
+      }
+      return String(b.date || '').localeCompare(String(a.date || ''));
+    });
+  }
+
+  /**
+   * 獨立篩選結果小計純函式（不操作 DOM）
+   */
+  function calculateFilteredTxSubtotal(filteredTransactions) {
+    let incomeTotal = 0;
+    let expenseTotal = 0;
+    (filteredTransactions || []).forEach((tx) => {
+      const amt = Number(tx.amount) || 0;
+      if (tx.type === 'income') {
+        incomeTotal += amt;
+      } else {
+        expenseTotal += amt;
+      }
+    });
+    return {
+      count: (filteredTransactions || []).length,
+      incomeTotal,
+      expenseTotal,
+      netTotal: incomeTotal - expenseTotal
     };
   }
 
@@ -610,10 +688,43 @@
     });
   }
 
+  function getTxFilterCriteria() {
+    return {
+      startDate: dom.txFilterStartDate.value,
+      endDate: dom.txFilterEndDate.value,
+      type: dom.txFilterType.value,
+      category: dom.txFilterCategory.value,
+      keyword: dom.txFilterKeyword.value,
+      sortBy: dom.txFilterSort.value
+    };
+  }
+
+  function resetTxFilters() {
+    dom.txFilterStartDate.value = '';
+    dom.txFilterEndDate.value = '';
+    dom.txFilterType.value = 'all';
+    dom.txFilterCategory.value = 'all';
+    dom.txFilterKeyword.value = '';
+    dom.txFilterSort.value = 'date_desc';
+    dom.txFilterDateError.textContent = '';
+  }
+
   function renderTransactionsSection(txSummary) {
     dom.txTotalIncome.textContent = `${txSummary.totalIncome.toLocaleString('zh-TW')} 元`;
     dom.txTotalExpense.textContent = `${txSummary.totalExpense.toLocaleString('zh-TW')} 元`;
     dom.txNetBalance.textContent = `${txSummary.netBalance.toLocaleString('zh-TW')} 元`;
+
+    const criteria = getTxFilterCriteria();
+    if (criteria.startDate && criteria.endDate && criteria.startDate > criteria.endDate) {
+      dom.txFilterDateError.textContent = '開始日期不可晚於結束日期';
+    } else {
+      dom.txFilterDateError.textContent = '';
+    }
+
+    const filtered = filterAndSortTransactions(state.transactions, criteria);
+    const subtotal = calculateFilteredTxSubtotal(filtered);
+
+    dom.txFilterSummaryBar.textContent = `符合筆數（共 ${subtotal.count} 筆）｜篩選收入合計：${subtotal.incomeTotal.toLocaleString('zh-TW')} 元｜篩選支出合計：${subtotal.expenseTotal.toLocaleString('zh-TW')} 元｜篩選淨額：${subtotal.netTotal.toLocaleString('zh-TW')} 元`;
 
     clearElement(dom.txListContainer);
     if (state.transactions.length === 0) {
@@ -624,8 +735,16 @@
       return;
     }
 
+    if (filtered.length === 0) {
+      const noMatchEl = document.createElement('div');
+      noMatchEl.className = 'empty-hint';
+      noMatchEl.textContent = '找不到符合條件的收支紀錄，請調整篩選條件或點選重設';
+      dom.txListContainer.appendChild(noMatchEl);
+      return;
+    }
+
     const writable = canWrite();
-    state.transactions.forEach((tx) => {
+    filtered.forEach((tx) => {
       const row = document.createElement('div');
       row.className = 'data-row';
 
@@ -1605,6 +1724,20 @@
     });
     dom.formQuickTx.addEventListener('submit', handleSubmitTx);
     dom.btnCancelTxEdit.addEventListener('click', cancelEditTx);
+
+    const handleTxFilterChange = () => {
+      renderTransactionsSection(calculateTransactionSummary(state.transactions));
+    };
+    dom.txFilterStartDate.addEventListener('change', handleTxFilterChange);
+    dom.txFilterEndDate.addEventListener('change', handleTxFilterChange);
+    dom.txFilterType.addEventListener('change', handleTxFilterChange);
+    dom.txFilterCategory.addEventListener('change', handleTxFilterChange);
+    dom.txFilterKeyword.addEventListener('input', handleTxFilterChange);
+    dom.txFilterSort.addEventListener('change', handleTxFilterChange);
+    dom.btnResetTxFilter.addEventListener('click', () => {
+      resetTxFilters();
+      handleTxFilterChange();
+    });
 
     dom.formStockLot.addEventListener('submit', handleSubmitStock);
     dom.btnCancelStockEdit.addEventListener('click', cancelEditStock);

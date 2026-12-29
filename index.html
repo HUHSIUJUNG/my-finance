@@ -294,6 +294,67 @@
         <div id="fxListContainer" class="data-list" aria-live="polite"></div>
       </section>
 
+      <!-- 5.5 資產配置與再平衡試算器 -->
+      <section class="card card-alloc" id="allocationSection">
+        <h2 class="card-title">⚖️ 資產配置與再平衡試算器</h2>
+        <div id="allocEmptyHint" class="empty-hint" style="display: none;">目前尚無可配置資產，請先新增收支、股票或外幣紀錄</div>
+        <div id="allocCashNegativeNote" class="alloc-note" style="display: none;"></div>
+
+        <div class="alloc-grid">
+          <div class="chart-panel alloc-chart-panel">
+            <h3 class="chart-title">目前資產配置圓餅圖</h3>
+            <div class="chart-canvas-wrap" id="allocChartWrap">
+              <canvas id="allocationDoughnutChart"></canvas>
+            </div>
+          </div>
+
+          <div class="alloc-target-panel">
+            <h3 class="section-subtitle">目標比例設定（%）</h3>
+            <div class="alloc-presets">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnPresetBalanced">穩健型 20/30/30/20</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnPresetGrowth">成長型 10/30/50/10</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnPresetDefault">恢復預設</button>
+            </div>
+            <div class="alloc-inputs-grid">
+              <div class="form-group">
+                <label for="inputTargetCash">🐷 現金目標 %</label>
+                <input type="number" id="inputTargetCash" min="0" max="100" step="1" value="10">
+              </div>
+              <div class="form-group">
+                <label for="inputTargetTw">📈 台股目標 %</label>
+                <input type="number" id="inputTargetTw" min="0" max="100" step="1" value="30">
+              </div>
+              <div class="form-group">
+                <label for="inputTargetUs">🌎 美股目標 %</label>
+                <input type="number" id="inputTargetUs" min="0" max="100" step="1" value="50">
+              </div>
+              <div class="form-group">
+                <label for="inputTargetFx">💱 外幣目標 %</label>
+                <input type="number" id="inputTargetFx" min="0" max="100" step="1" value="10">
+              </div>
+            </div>
+            <div class="alloc-sum-status" id="allocSumStatus" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="alloc-table-wrap" id="allocTableWrap">
+          <table class="alloc-table">
+            <thead>
+              <tr>
+                <th>資產類別</th>
+                <th>目前金額（TWD）</th>
+                <th>實際佔比（%）</th>
+                <th>目標佔比（%）</th>
+                <th>偏離度（%）</th>
+                <th>目標金額（TWD）</th>
+                <th>再平衡建議操作</th>
+              </tr>
+            </thead>
+            <tbody id="allocTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
       <!-- 6. 分期試算器 -->
       <section class="card card-inst">
         <h2 class="card-title">🧮 分期試算器</h2>

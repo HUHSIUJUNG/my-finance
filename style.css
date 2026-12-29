@@ -693,3 +693,121 @@ button:disabled {
   font-weight: 700;
   color: var(--text-main);
 }
+
+/* 資產配置與再平衡試算器 */
+.card-alloc {
+  border-color: var(--macaron-sky-border);
+}
+
+.alloc-note {
+  background-color: var(--warn-bg);
+  color: var(--warn-text);
+  border: 1px solid #FDE68A;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.alloc-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+@media (min-width: 820px) {
+  .alloc-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.alloc-target-panel {
+  background-color: var(--bg-subtle);
+  border: 2px solid var(--macaron-sky-border);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.alloc-presets {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.alloc-inputs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.alloc-sum-status {
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.alloc-sum-valid {
+  background-color: var(--success-bg);
+  color: var(--success-text);
+  border: 1px solid #BBF7D0;
+}
+
+.alloc-sum-invalid {
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1px solid var(--macaron-pink-border);
+}
+
+.alloc-table-wrap {
+  overflow-x: auto;
+}
+
+.alloc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  min-width: 680px;
+}
+
+.alloc-table th,
+.alloc-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1.5px solid var(--border);
+}
+
+.alloc-table th {
+  background-color: #F0F9FF;
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+.alloc-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.alloc-badge-buy {
+  background-color: var(--success-bg);
+  color: var(--success-text);
+}
+
+.alloc-badge-sell {
+  background-color: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.alloc-badge-hold {
+  background-color: #F1F5F9;
+  color: #475569;
+}

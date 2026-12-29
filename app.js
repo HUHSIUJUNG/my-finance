@@ -19,6 +19,15 @@
     EUR: 35.2
   };
 
+  const ALLOCATION_STORAGE_KEY = 'wealthnote_allocation_targets';
+  const DEFAULT_ALLOCATION_TARGETS = { cash: 10, tw: 30, us: 50, fx: 10 };
+  const ALLOCATION_CLASSES = [
+    { key: 'cash', label: '🐷 現金', color: '#FDE047' },
+    { key: 'tw', label: '📈 台股', color: '#6EE7B7' },
+    { key: 'us', label: '🌎 美股', color: '#7DD3FC' },
+    { key: 'fx', label: '💱 外幣', color: '#C4B5FD' }
+  ];
+
   const CATEGORY_COLORS = {
     餐飲: '#FF8FA3',
     交通: '#7DD3FC',
@@ -75,7 +84,9 @@
     editingFxId: null,
     editingInstId: null,
     expenseCategoryChartInstance: null,
-    incomeVsExpenseChartInstance: null
+    incomeVsExpenseChartInstance: null,
+    allocationTargets: { ...DEFAULT_ALLOCATION_TARGETS },
+    allocationChartInstance: null
   };
 
   const dom = {
@@ -157,6 +168,21 @@
     btnCancelInstEdit: document.getElementById('btnCancelInstEdit'),
     btnAddInst: document.getElementById('btnAddInst'),
     instListContainer: document.getElementById('instListContainer'),
+
+    allocEmptyHint: document.getElementById('allocEmptyHint'),
+    allocCashNegativeNote: document.getElementById('allocCashNegativeNote'),
+    allocChartWrap: document.getElementById('allocChartWrap'),
+    allocationDoughnutChart: document.getElementById('allocationDoughnutChart'),
+    btnPresetBalanced: document.getElementById('btnPresetBalanced'),
+    btnPresetGrowth: document.getElementById('btnPresetGrowth'),
+    btnPresetDefault: document.getElementById('btnPresetDefault'),
+    inputTargetCash: document.getElementById('inputTargetCash'),
+    inputTargetTw: document.getElementById('inputTargetTw'),
+    inputTargetUs: document.getElementById('inputTargetUs'),
+    inputTargetFx: document.getElementById('inputTargetFx'),
+    allocSumStatus: document.getElementById('allocSumStatus'),
+    allocTableWrap: document.getElementById('allocTableWrap'),
+    allocTableBody: document.getElementById('allocTableBody'),
 
     permissionCard: document.getElementById('permissionCard'),
     ownerEmailDisplay: document.getElementById('ownerEmailDisplay'),
@@ -430,6 +456,76 @@
     };
   }
 
+  /**
+   * 獨立四大類資產彙整純函式（現金負數時以 0 計入）
+   */
+  function buildCurrentAssetAmounts(txSummary, stockSummary, fxSummary) {
+    const rawCash = Number(txSummary && txSummary.netBalance) || 0;
+    const cash = Math.max(rawCash, 0);
+    let tw = 0;
+    let us = 0;
+
+    ((stockSummary && stockSummary.summaries) || []).forEach((s) => {
+      if (s.market === 'US') {
+        us += Number(s.marketValueTwd) || 0;
+      } else {
+        tw += Number(s.marketValueTwd) || 0;
+      }
+    });
+
+    const fx = Number(fxSummary && fxSummary.totalTwdValue) || 0;
+    const total = cash + tw + us + fx;
+    return { rawCash, cash, tw, us, fx, total };
+  }
+
+  /**
+   * 獨立資產配置與再平衡試算純函式（不操作 DOM）
+   */
+  function calculateAllocationRebalance(currentAmounts, targetPercents) {
+    const total = Number(currentAmounts && currentAmounts.total) || 0;
+    const targets = {
+      cash: Number(targetPercents && targetPercents.cash) || 0,
+      tw: Number(targetPercents && targetPercents.tw) || 0,
+      us: Number(targetPercents && targetPercents.us) || 0,
+      fx: Number(targetPercents && targetPercents.fx) || 0
+    };
+
+    const targetSum = targets.cash + targets.tw + targets.us + targets.fx;
+    const isValidTarget = targetSum === 100
+      && Object.values(targets).every((v) => Number.isInteger(v) && v >= 0 && v <= 100);
+
+    const rows = ALLOCATION_CLASSES.map((cls) => {
+      const currentAmount = Number(currentAmounts[cls.key]) || 0;
+      const actualPercent = total > 0 ? (currentAmount / total) * 100 : 0;
+      const targetPercent = targets[cls.key];
+      const driftPercent = actualPercent - targetPercent;
+      const targetAmount = isValidTarget ? Math.round((total * targetPercent) / 100) : null;
+      const adjustAmount = isValidTarget ? targetAmount - currentAmount : null;
+
+      let actionType = 'invalid';
+      if (adjustAmount !== null) {
+        if (adjustAmount > 100) actionType = 'buy';
+        else if (adjustAmount < -100) actionType = 'sell';
+        else actionType = 'hold';
+      }
+
+      return {
+        key: cls.key,
+        label: cls.label,
+        color: cls.color,
+        currentAmount,
+        actualPercent,
+        targetPercent,
+        driftPercent,
+        targetAmount,
+        adjustAmount,
+        actionType
+      };
+    });
+
+    return { total, targetSum, isValidTarget, rows };
+  }
+
   // ---------------------------------------------------------------------------
   // Firebase 初始化與登入／權限流程（保留既有穩定運作）
   // ---------------------------------------------------------------------------
@@ -584,6 +680,181 @@
       state.incomeVsExpenseChartInstance.destroy();
       state.incomeVsExpenseChartInstance = null;
     }
+  }
+
+  function destroyAllocationChart() {
+    if (state.allocationChartInstance) {
+      state.allocationChartInstance.destroy();
+      state.allocationChartInstance = null;
+    }
+  }
+
+  function loadAllocationTargets() {
+    try {
+      const raw = localStorage.getItem(ALLOCATION_STORAGE_KEY);
+      if (!raw) return { ...DEFAULT_ALLOCATION_TARGETS };
+      const parsed = JSON.parse(raw);
+      return {
+        cash: Number.isInteger(parsed.cash) ? parsed.cash : DEFAULT_ALLOCATION_TARGETS.cash,
+        tw: Number.isInteger(parsed.tw) ? parsed.tw : DEFAULT_ALLOCATION_TARGETS.tw,
+        us: Number.isInteger(parsed.us) ? parsed.us : DEFAULT_ALLOCATION_TARGETS.us,
+        fx: Number.isInteger(parsed.fx) ? parsed.fx : DEFAULT_ALLOCATION_TARGETS.fx
+      };
+    } catch {
+      return { ...DEFAULT_ALLOCATION_TARGETS };
+    }
+  }
+
+  function saveAllocationTargets(targets) {
+    try {
+      localStorage.setItem(ALLOCATION_STORAGE_KEY, JSON.stringify(targets));
+    } catch (err) {
+      console.warn('[Allocation] 儲存目標比例失敗:', err);
+    }
+  }
+
+  function syncAllocationInputsFromState() {
+    dom.inputTargetCash.value = String(state.allocationTargets.cash);
+    dom.inputTargetTw.value = String(state.allocationTargets.tw);
+    dom.inputTargetUs.value = String(state.allocationTargets.us);
+    dom.inputTargetFx.value = String(state.allocationTargets.fx);
+  }
+
+  function readAllocationTargetsFromInputs() {
+    const parseIntVal = (inputEl) => {
+      const raw = inputEl.value.trim();
+      if (raw === '') return 0;
+      const n = Number(raw);
+      return Number.isFinite(n) ? Math.trunc(n) : 0;
+    };
+    return {
+      cash: parseIntVal(dom.inputTargetCash),
+      tw: parseIntVal(dom.inputTargetTw),
+      us: parseIntVal(dom.inputTargetUs),
+      fx: parseIntVal(dom.inputTargetFx)
+    };
+  }
+
+  function renderAllocationSection(txSummary, stockSummary, fxSummary) {
+    destroyAllocationChart();
+
+    const currentAmounts = buildCurrentAssetAmounts(txSummary, stockSummary, fxSummary);
+    const result = calculateAllocationRebalance(currentAmounts, state.allocationTargets);
+
+    if (currentAmounts.rawCash < 0) {
+      dom.allocCashNegativeNote.textContent = `提醒：目前收支結餘為負數（${currentAmounts.rawCash.toLocaleString('zh-TW')} 元），資產配置試算中現金暫以 0 元計入。`;
+      dom.allocCashNegativeNote.style.display = 'block';
+    } else {
+      dom.allocCashNegativeNote.style.display = 'none';
+    }
+
+    if (result.isValidTarget) {
+      dom.allocSumStatus.className = 'alloc-sum-status alloc-sum-valid';
+      dom.allocSumStatus.textContent = `目前目標加總：${result.targetSum}%（總和正確）`;
+    } else {
+      const diff = Math.abs(100 - result.targetSum);
+      dom.allocSumStatus.className = 'alloc-sum-status alloc-sum-invalid';
+      dom.allocSumStatus.textContent = `目前目標加總：${result.targetSum}%｜目標比例總和必須剛好等於 100%，目前相差 ${diff}%（再平衡試算暫停套用）`;
+    }
+
+    if (currentAmounts.total === 0) {
+      dom.allocEmptyHint.style.display = 'block';
+      dom.allocChartWrap.style.display = 'none';
+      dom.allocTableWrap.style.display = 'none';
+      clearElement(dom.allocTableBody);
+      return;
+    }
+
+    dom.allocEmptyHint.style.display = 'none';
+    dom.allocChartWrap.style.display = 'block';
+    dom.allocTableWrap.style.display = 'block';
+
+    if (typeof window.Chart === 'function') {
+      const nonZeroRows = result.rows.filter((r) => r.currentAmount > 0);
+      state.allocationChartInstance = new window.Chart(dom.allocationDoughnutChart, {
+        type: 'doughnut',
+        data: {
+          labels: nonZeroRows.map((r) => r.label),
+          datasets: [{
+            data: nonZeroRows.map((r) => r.currentAmount),
+            backgroundColor: nonZeroRows.map((r) => r.color),
+            borderWidth: 3,
+            borderColor: '#FFFFFF'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: '#3D3430', font: { weight: 'bold' } }
+            },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  const row = nonZeroRows[ctx.dataIndex];
+                  if (!row) return '';
+                  return `${row.label}：${row.currentAmount.toLocaleString('zh-TW')} 元（佔 ${row.actualPercent.toFixed(1)}%）`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    clearElement(dom.allocTableBody);
+    result.rows.forEach((row) => {
+      const tr = document.createElement('tr');
+
+      const tdName = document.createElement('td');
+      tdName.textContent = row.label;
+
+      const tdCurrent = document.createElement('td');
+      tdCurrent.textContent = `${row.currentAmount.toLocaleString('zh-TW')} 元`;
+
+      const tdActual = document.createElement('td');
+      tdActual.textContent = `${row.actualPercent.toFixed(1)}%`;
+
+      const tdTargetPct = document.createElement('td');
+      tdTargetPct.textContent = `${row.targetPercent}%`;
+
+      const tdDrift = document.createElement('td');
+      const driftSign = row.driftPercent > 0 ? '+' : '';
+      tdDrift.textContent = `${driftSign}${row.driftPercent.toFixed(1)}%`;
+
+      const tdTargetAmt = document.createElement('td');
+      tdTargetAmt.textContent = row.targetAmount !== null
+        ? `${row.targetAmount.toLocaleString('zh-TW')} 元`
+        : '—';
+
+      const tdAction = document.createElement('td');
+      const badge = document.createElement('span');
+      if (row.actionType === 'buy') {
+        badge.className = 'alloc-badge alloc-badge-buy';
+        badge.textContent = `📈 建議買進 +${row.adjustAmount.toLocaleString('zh-TW')} 元`;
+      } else if (row.actionType === 'sell') {
+        badge.className = 'alloc-badge alloc-badge-sell';
+        badge.textContent = `📉 建議賣出 ${row.adjustAmount.toLocaleString('zh-TW')} 元`;
+      } else if (row.actionType === 'hold') {
+        badge.className = 'alloc-badge alloc-badge-hold';
+        badge.textContent = '✅ 維持現狀';
+      } else {
+        badge.className = 'alloc-badge alloc-badge-hold';
+        badge.textContent = '請先調整總和至 100%';
+      }
+      tdAction.appendChild(badge);
+
+      tr.appendChild(tdName);
+      tr.appendChild(tdCurrent);
+      tr.appendChild(tdActual);
+      tr.appendChild(tdTargetPct);
+      tr.appendChild(tdDrift);
+      tr.appendChild(tdTargetAmt);
+      tr.appendChild(tdAction);
+      dom.allocTableBody.appendChild(tr);
+    });
   }
 
   function renderCharts(txSummary) {
@@ -1159,6 +1430,7 @@
     renderCharts(txSummary);
     renderStocksSection(stockSummary, usdRate);
     renderFxSection(fxSummary);
+    renderAllocationSection(txSummary, stockSummary, fxSummary);
     renderInstallmentsSection();
   }
 
@@ -1167,6 +1439,7 @@
 
     if (state.role === 'guest') {
       destroyCharts();
+      destroyAllocationChart();
       dom.accessNoticeTitle.textContent = '請先登入 Google 帳號';
       dom.accessNoticeDesc.textContent = '本系統僅限擁有者與授權白名單帳號存取，未登入或未授權帳號一律禁止讀寫。';
       dom.accessNoticeCard.style.display = 'block';
@@ -1177,6 +1450,7 @@
 
     if (state.role === 'denied') {
       destroyCharts();
+      destroyAllocationChart();
       dom.accessNoticeTitle.textContent = '存取被拒（未在授權白名單內）';
       dom.accessNoticeDesc.textContent = `帳號 ${state.user ? state.user.email : ''} 未獲得系統擁有者授權，無法讀取或寫入任何資料。`;
       dom.accessNoticeCard.style.display = 'block';
@@ -1717,6 +1991,34 @@
     dom.inputStockBuyDate.value = getTodayString();
     dom.inputFxRate.value = String(DEFAULT_FX_RATES.USD);
     populateTxCategoryOptions('expense');
+
+    state.allocationTargets = loadAllocationTargets();
+    syncAllocationInputsFromState();
+
+    const handleAllocationInputChange = () => {
+      state.allocationTargets = readAllocationTargetsFromInputs();
+      saveAllocationTargets(state.allocationTargets);
+      const txSummary = calculateTransactionSummary(state.transactions);
+      const usdRate = getUsdToTwdRate(state.fxAssets);
+      const stockSummary = aggregateStocksBySymbol(state.stocks, usdRate);
+      const fxSummary = calculateFxSummary(state.fxAssets);
+      renderAllocationSection(txSummary, stockSummary, fxSummary);
+    };
+
+    [dom.inputTargetCash, dom.inputTargetTw, dom.inputTargetUs, dom.inputTargetFx].forEach((input) => {
+      input.addEventListener('input', handleAllocationInputChange);
+    });
+
+    const applyPreset = (preset) => {
+      state.allocationTargets = { ...preset };
+      syncAllocationInputsFromState();
+      saveAllocationTargets(state.allocationTargets);
+      handleAllocationInputChange();
+    };
+
+    dom.btnPresetBalanced.addEventListener('click', () => applyPreset({ cash: 20, tw: 30, us: 30, fx: 20 }));
+    dom.btnPresetGrowth.addEventListener('click', () => applyPreset({ cash: 10, tw: 30, us: 50, fx: 10 }));
+    dom.btnPresetDefault.addEventListener('click', () => applyPreset({ ...DEFAULT_ALLOCATION_TARGETS }));
 
     dom.btnGoogleAuth.addEventListener('click', handleGoogleAuth);
     dom.formQuickTx.querySelectorAll('input[name="txType"]').forEach((radio) => {

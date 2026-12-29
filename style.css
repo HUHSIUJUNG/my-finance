@@ -37,7 +37,7 @@ body {
 }
 
 .header-inner {
-  max-width: 1080px;
+  max-width: 1140px;
   margin: 0 auto;
   display: flex;
   justify-content: space-between;
@@ -106,9 +106,15 @@ body {
 }
 
 .main-container {
-  max-width: 1080px;
+  max-width: 1140px;
   margin: 20px auto;
   padding: 0 16px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.system-sections {
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -127,13 +133,13 @@ body {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 6px;
+  margin-bottom: 10px;
 }
 
 .card-title {
   font-size: 1.12rem;
   font-weight: 700;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .card-header-row .card-title {
@@ -155,21 +161,118 @@ body {
   color: #bfdbfe;
 }
 
-.notice-desc {
+.notice-desc,
+.empty-hint {
   font-size: 0.92rem;
   color: var(--text-muted);
 }
 
-.dashboard-grid {
+.empty-hint {
+  text-align: center;
+  padding: 18px 8px;
+}
+
+/* 資產總覽與收支統計 */
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 820px) {
+  .overview-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.tx-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 580px) {
+  .tx-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stat-box {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-highlight {
+  border-color: #0284c7;
+}
+
+.stat-networth {
+  border-color: #10b981;
+}
+
+.stat-label {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.stat-value {
+  font-size: 1.18rem;
+  color: var(--text-main);
+}
+
+.text-success {
+  color: var(--success-text);
+}
+
+.text-danger {
+  color: var(--danger-text);
+}
+
+/* 圖表 2 欄 */
+.charts-grid {
   display: grid;
   grid-template-columns: 1fr;
   gap: 16px;
 }
 
-@media (min-width: 820px) {
-  .dashboard-grid {
-    grid-template-columns: 1.5fr 1fr;
+@media (min-width: 768px) {
+  .charts-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
+}
+
+.chart-panel {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  min-width: 0;
+}
+
+.chart-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.chart-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 270px;
+}
+
+/* 表單元件 */
+.panel-form {
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--border);
+  margin-bottom: 12px;
 }
 
 .form-row {
@@ -182,7 +285,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  flex: 1 1 140px;
+  flex: 1 1 130px;
 }
 
 .flex-1 {
@@ -190,12 +293,34 @@ body {
 }
 
 .flex-2 {
-  flex: 2 1 240px;
+  flex: 2 1 220px;
 }
 
 .form-btn-align {
   justify-content: flex-end;
   flex: 0 0 auto;
+}
+
+.checkbox-group {
+  justify-content: flex-end;
+  padding-bottom: 8px;
+}
+
+.radio-group {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 40px;
+}
+
+.radio-label,
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: var(--text-main);
 }
 
 label {
@@ -206,6 +331,7 @@ label {
 
 input[type="text"],
 input[type="number"],
+input[type="date"],
 select {
   min-height: 40px;
   padding: 8px 10px;
@@ -242,15 +368,26 @@ button:disabled {
   background-color: var(--primary-hover);
 }
 
+.btn-secondary {
+  background-color: #334155;
+  color: var(--text-main);
+}
+
 .btn-auth {
   background-color: #334155;
   color: var(--text-main);
 }
 
+.btn-sm {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+}
+
 .btn-danger {
   background-color: #991b1b;
   color: #fee2e2;
-  min-height: 34px;
+  min-height: 32px;
   padding: 4px 10px;
   font-size: 0.82rem;
 }
@@ -259,7 +396,7 @@ button:disabled {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin-top: 10px;
 }
 
@@ -276,34 +413,7 @@ button:disabled {
   min-height: 1.1em;
 }
 
-.summary-modules {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
-
-.module-box {
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.module-label {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-}
-
-.module-value {
-  font-size: 1.15rem;
-  color: var(--primary);
-}
-
 .data-list {
-  margin-top: 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -314,6 +424,7 @@ button:disabled {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
   padding: 10px 12px;
   background-color: var(--bg-subtle);
   border: 1px solid var(--border);
@@ -321,15 +432,22 @@ button:disabled {
 }
 
 .data-row-main {
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   font-weight: 600;
 }
 
 .data-row-sub {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: var(--text-muted);
 }
 
+.row-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* 權限管理 */
 .owner-info-box {
   display: flex;
   align-items: center;

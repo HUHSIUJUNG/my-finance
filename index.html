@@ -11,7 +11,7 @@
     <div class="header-inner">
       <div class="brand-area">
         <h1 class="app-title">個人金融與資產管理系統</h1>
-        <p class="app-subtitle">隱私優先 · 記帳、股票、外幣與分期試算</p>
+        <p class="app-subtitle">隱私優先 · 收支記帳、圖表報表、股票外幣、分期試算與資產總覽</p>
       </div>
       <div class="auth-status-bar" id="authStatusBar">
         <div class="auth-user-info">
@@ -30,63 +30,245 @@
       <p class="notice-desc" id="accessNoticeDesc">本系統僅限擁有者與授權白名單帳號存取，未登入或未授權帳號一律禁止讀寫。</p>
     </section>
 
-    <!-- 系統功能概覽（收支、股票、外幣、分期試算） -->
-    <section class="dashboard-grid" id="systemDataSection" style="display: none;">
-      <div class="card">
-        <h2 class="card-title">快速記帳（收支）</h2>
-        <form id="formQuickTx" class="tx-form" novalidate>
+    <!-- 系統主內容（需通過登入與白名單驗證） -->
+    <div id="systemDataSection" class="system-sections" style="display: none;">
+
+      <!-- 1. 資產總覽卡片（置頂） -->
+      <section class="card overview-card">
+        <div class="card-header-row">
+          <h2 class="card-title">資產總覽（台幣 TWD）</h2>
+          <span class="readonly-hint" id="globalReadonlyBanner" style="display: none;">目前為唯讀權限，僅供檢視</span>
+        </div>
+        <div class="overview-grid">
+          <div class="stat-box">
+            <span class="stat-label">現金結餘（收支結餘）</span>
+            <strong class="stat-value" id="ovCashBalance">0 元</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">股票總市值（台幣）</span>
+            <strong class="stat-value" id="ovStockValue">0 元</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">外幣總值（台幣）</span>
+            <strong class="stat-value" id="ovFxValue">0 元</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">負債／分期總額</span>
+            <strong class="stat-value text-danger" id="ovDebtTotal">0 元</strong>
+          </div>
+          <div class="stat-box stat-highlight">
+            <span class="stat-label">總資產</span>
+            <strong class="stat-value" id="ovTotalAssets">0 元</strong>
+          </div>
+          <div class="stat-box stat-networth">
+            <span class="stat-label">淨資產（總資產 − 負債）</span>
+            <strong class="stat-value" id="ovNetWorth">0 元</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 收支記錄與統計卡片 -->
+      <section class="card">
+        <div class="card-header-row">
+          <h2 class="card-title">收支記錄（含分類）</h2>
+        </div>
+
+        <div class="tx-summary-grid">
+          <div class="stat-box">
+            <span class="stat-label">總收入</span>
+            <strong class="stat-value text-success" id="txTotalIncome">0 元</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">總支出</span>
+            <strong class="stat-value text-danger" id="txTotalExpense">0 元</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">收支結餘</span>
+            <strong class="stat-value" id="txNetBalance">0 元</strong>
+          </div>
+        </div>
+
+        <form id="formQuickTx" class="panel-form write-only-block" novalidate>
           <div class="form-row">
             <div class="form-group">
-              <label for="inputTxTitle">項目</label>
-              <input type="text" id="inputTxTitle" placeholder="例如：午餐、ETF 定期定額" maxlength="40" required>
+              <label for="inputTxDate">日期</label>
+              <input type="date" id="inputTxDate" required>
             </div>
             <div class="form-group">
-              <label for="inputTxAmount">金額 (TWD)</label>
-              <input type="number" id="inputTxAmount" placeholder="例如：150" min="1" step="1" required>
+              <label>類型</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" name="txType" value="expense" checked>
+                  <span>支出</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="txType" value="income">
+                  <span>收入</span>
+                </label>
+              </div>
             </div>
             <div class="form-group">
               <label for="selectTxCategory">分類</label>
-              <select id="selectTxCategory">
-                <option value="飲食">飲食</option>
-                <option value="交通">交通</option>
-                <option value="股票/ETF">股票/ETF</option>
-                <option value="外幣">外幣</option>
-                <option value="分期試算">分期試算</option>
-                <option value="其他">其他</option>
-              </select>
+              <select id="selectTxCategory"></select>
+            </div>
+            <div class="form-group flex-2">
+              <label for="inputTxTitle">項目名稱</label>
+              <input type="text" id="inputTxTitle" placeholder="例如：午餐、薪資入帳" maxlength="40" required>
+            </div>
+            <div class="form-group">
+              <label for="inputTxAmount">金額（元）</label>
+              <input type="number" id="inputTxAmount" placeholder="正整數" min="1" step="1" required>
             </div>
           </div>
           <div id="txFormError" class="field-error" aria-live="polite"></div>
           <div class="form-actions">
-            <span class="readonly-hint" id="txReadonlyHint" style="display: none;">目前為唯讀權限，僅供檢視，無法新增或刪除資料。</span>
-            <button type="submit" class="btn btn-primary" id="btnAddTx">新增紀錄</button>
+            <button type="button" class="btn btn-secondary" id="btnCancelTxEdit" style="display: none;">取消編輯</button>
+            <button type="submit" class="btn btn-primary" id="btnAddTx">新增收支</button>
           </div>
         </form>
-        <div id="txListContainer" class="data-list" aria-live="polite"></div>
-      </div>
 
-      <div class="card">
-        <h2 class="card-title">資產模組摘要</h2>
-        <div class="summary-modules">
-          <div class="module-box">
-            <span class="module-label">收支累計</span>
-            <strong class="module-value" id="summaryTxTotal">0 TWD</strong>
+        <div id="txListContainer" class="data-list" aria-live="polite"></div>
+      </section>
+
+      <!-- 3. 報表與圖表（電腦版左右 2 欄） -->
+      <section class="card">
+        <h2 class="card-title">報表與圖表</h2>
+        <div id="chartsEmptyState" class="empty-hint" style="display: none;">尚無收支紀錄，新增收支後將自動產生圖表。</div>
+        <div id="chartsGrid" class="charts-grid" style="display: none;">
+          <div class="chart-panel">
+            <h3 class="chart-title">支出分類圓餅圖</h3>
+            <div class="chart-canvas-wrap">
+              <canvas id="expenseCategoryChart"></canvas>
+            </div>
           </div>
-          <div class="module-box">
-            <span class="module-label">股票部位</span>
-            <strong class="module-value" id="summaryStocks">0 筆</strong>
-          </div>
-          <div class="module-box">
-            <span class="module-label">外幣資產</span>
-            <strong class="module-value" id="summaryFx">0 筆</strong>
-          </div>
-          <div class="module-box">
-            <span class="module-label">分期試算</span>
-            <strong class="module-value" id="summaryInstallments">0 筆</strong>
+          <div class="chart-panel">
+            <h3 class="chart-title">收入 vs 支出長條圖</h3>
+            <div class="chart-canvas-wrap">
+              <canvas id="incomeVsExpenseChart"></canvas>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <!-- 4. 股票持倉（支援台股/美股與分批買入彙整） -->
+      <section class="card">
+        <h2 class="card-title">股票持倉（支援分批買入與匯率換算）</h2>
+        <form id="formStockLot" class="panel-form write-only-block" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="selectStockMarket">市場別</label>
+              <select id="selectStockMarket">
+                <option value="TW" selected>台股 (TWD)</option>
+                <option value="US">美股 (USD)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="inputStockSymbol">股票代號</label>
+              <input type="text" id="inputStockSymbol" placeholder="例如：0050 或 NVDA" maxlength="16" required>
+            </div>
+            <div class="form-group">
+              <label for="inputStockName">名稱</label>
+              <input type="text" id="inputStockName" placeholder="例如：元大台灣50" maxlength="30" required>
+            </div>
+            <div class="form-group">
+              <label for="inputStockBuyDate">買入日期</label>
+              <input type="date" id="inputStockBuyDate" required>
+            </div>
+            <div class="form-group">
+              <label for="inputStockShares">股數</label>
+              <input type="number" id="inputStockShares" placeholder="例如：100" min="0.0001" step="any" required>
+            </div>
+            <div class="form-group">
+              <label for="inputStockBuyPrice">買入單價</label>
+              <input type="number" id="inputStockBuyPrice" placeholder="例如：180" min="0.0001" step="any" required>
+            </div>
+            <div class="form-group">
+              <label for="inputStockCurrentPrice">目前現價</label>
+              <input type="number" id="inputStockCurrentPrice" placeholder="例如：195" min="0" step="any" required>
+            </div>
+          </div>
+          <div id="stockFormError" class="field-error" aria-live="polite"></div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="btnCancelStockEdit" style="display: none;">取消編輯</button>
+            <button type="submit" class="btn btn-primary" id="btnAddStock">新增買入紀錄</button>
+          </div>
+        </form>
+
+        <h3 class="section-subtitle">彙整持倉損益</h3>
+        <div id="stockSummaryContainer" class="data-list" aria-live="polite"></div>
+
+        <h3 class="section-subtitle" style="margin-top: 14px;">分批買入明細</h3>
+        <div id="stockLotsContainer" class="data-list" aria-live="polite"></div>
+      </section>
+
+      <!-- 5. 外幣持倉 -->
+      <section class="card">
+        <h2 class="card-title">外幣持倉（匯率換算台幣）</h2>
+        <form id="formFxAsset" class="panel-form write-only-block" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="selectFxCurrency">幣別</label>
+              <select id="selectFxCurrency">
+                <option value="USD" selected>USD 美元</option>
+                <option value="JPY">JPY 日圓</option>
+                <option value="EUR">EUR 歐元</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="inputFxAmount">持有金額</label>
+              <input type="number" id="inputFxAmount" placeholder="例如：1000" min="0.01" step="any" required>
+            </div>
+            <div class="form-group">
+              <label for="inputFxRate">參考匯率（對台幣）</label>
+              <input type="number" id="inputFxRate" placeholder="例如：32.5" min="0.0001" step="any" required>
+            </div>
+          </div>
+          <div id="fxFormError" class="field-error" aria-live="polite"></div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="btnCancelFxEdit" style="display: none;">取消編輯</button>
+            <button type="submit" class="btn btn-primary" id="btnAddFx">新增外幣</button>
+          </div>
+        </form>
+        <div id="fxListContainer" class="data-list" aria-live="polite"></div>
+      </section>
+
+      <!-- 6. 分期試算器 -->
+      <section class="card">
+        <h2 class="card-title">分期試算器</h2>
+        <form id="formInstallment" class="panel-form write-only-block" novalidate>
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label for="inputInstTitle">項目名稱</label>
+              <input type="text" id="inputInstTitle" placeholder="例如：筆電分期、車貸" maxlength="40" required>
+            </div>
+            <div class="form-group">
+              <label for="inputInstPrincipal">分期本金（元）</label>
+              <input type="number" id="inputInstPrincipal" placeholder="例如：36000" min="1" step="1" required>
+            </div>
+            <div class="form-group">
+              <label for="inputInstPeriods">期數（月）</label>
+              <input type="number" id="inputInstPeriods" placeholder="例如：12" min="1" step="1" required>
+            </div>
+            <div class="form-group">
+              <label for="inputInstRate">年利率（% 支援 0）</label>
+              <input type="number" id="inputInstRate" value="0" min="0" step="0.01" required>
+            </div>
+            <div class="form-group checkbox-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="chkInstIncludeDebt" checked>
+                <span>將未繳餘額計入負債</span>
+              </label>
+            </div>
+          </div>
+          <div id="instFormError" class="field-error" aria-live="polite"></div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="btnCancelInstEdit" style="display: none;">取消編輯</button>
+            <button type="submit" class="btn btn-primary" id="btnAddInst">新增分期試算</button>
+          </div>
+        </form>
+        <div id="instListContainer" class="data-list" aria-live="polite"></div>
+      </section>
+    </div>
 
     <!-- 設定區：權限管理卡片 -->
     <section class="card permission-card" id="permissionCard" style="display: none;">
@@ -98,7 +280,7 @@
 
       <div class="owner-info-box">
         <span class="owner-label">系統擁有者</span>
-        <span class="owner-email" id="ownerEmailDisplay">尚未綁定</span>
+        <span class="owner-email" id="ownerEmailDisplay">xiurong913@gmail.com</span>
         <span class="role-badge role-owner">擁有者（可讀寫）</span>
       </div>
 
@@ -127,6 +309,7 @@
     </section>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="firebase-config.js"></script>
   <script src="app.js"></script>
 </body>

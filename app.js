@@ -21,6 +21,21 @@
 
   const ALLOCATION_STORAGE_KEY = 'wealthnote_allocation_targets';
   const DEFAULT_ALLOCATION_TARGETS = { cash: 10, tw: 30, us: 50, fx: 10 };
+  const HEALTH_OPTIONS_STORAGE_KEY = 'wealthnote_health_options';
+  const HEALTH_THRESHOLDS_STORAGE_KEY = 'wealthnote_health_thresholds';
+  const DEFAULT_HEALTH_OPTIONS = { includeFx: false, customMonthlyExpense: '' };
+  const DEFAULT_HEALTH_THRESHOLDS = {
+    savingsGreen: 20,
+    savingsOrange: 10,
+    debtGreen: 30,
+    debtOrange: 50,
+    investRedLow: 20,
+    investGreenLow: 40,
+    investGreenHigh: 80,
+    investRedHigh: 90,
+    emergencyGreen: 6,
+    emergencyOrange: 3
+  };
   const ALLOCATION_CLASSES = [
     { key: 'cash', label: '🐷 現金', color: '#FDE047' },
     { key: 'tw', label: '📈 台股', color: '#6EE7B7' },
@@ -88,7 +103,9 @@
     expenseCategoryChartInstance: null,
     incomeVsExpenseChartInstance: null,
     allocationTargets: { ...DEFAULT_ALLOCATION_TARGETS },
-    allocationChartInstance: null
+    allocationChartInstance: null,
+    healthOptions: { ...DEFAULT_HEALTH_OPTIONS },
+    healthThresholds: { ...DEFAULT_HEALTH_THRESHOLDS }
   };
 
   const dom = {
@@ -199,6 +216,30 @@
     btnCancelGoalEdit: document.getElementById('btnCancelGoalEdit'),
     btnAddGoal: document.getElementById('btnAddGoal'),
     goalsListContainer: document.getElementById('goalsListContainer'),
+
+    btnToggleHealthThresholds: document.getElementById('btnToggleHealthThresholds'),
+    healthSummaryCounts: document.getElementById('healthSummaryCounts'),
+    healthSummaryComment: document.getElementById('healthSummaryComment'),
+    chkHealthIncludeFx: document.getElementById('chkHealthIncludeFx'),
+    inputHealthCustomExpense: document.getElementById('inputHealthCustomExpense'),
+    healthCustomExpenseError: document.getElementById('healthCustomExpenseError'),
+    healthThresholdsPanel: document.getElementById('healthThresholdsPanel'),
+    btnResetHealthThresholds: document.getElementById('btnResetHealthThresholds'),
+    thSavingsGreen: document.getElementById('thSavingsGreen'),
+    thSavingsOrange: document.getElementById('thSavingsOrange'),
+    thSavingsError: document.getElementById('thSavingsError'),
+    thDebtGreen: document.getElementById('thDebtGreen'),
+    thDebtOrange: document.getElementById('thDebtOrange'),
+    thDebtError: document.getElementById('thDebtError'),
+    thInvestRedLow: document.getElementById('thInvestRedLow'),
+    thInvestGreenLow: document.getElementById('thInvestGreenLow'),
+    thInvestGreenHigh: document.getElementById('thInvestGreenHigh'),
+    thInvestRedHigh: document.getElementById('thInvestRedHigh'),
+    thInvestError: document.getElementById('thInvestError'),
+    thEmergencyGreen: document.getElementById('thEmergencyGreen'),
+    thEmergencyOrange: document.getElementById('thEmergencyOrange'),
+    thEmergencyError: document.getElementById('thEmergencyError'),
+    healthCardsGrid: document.getElementById('healthCardsGrid'),
 
     permissionCard: document.getElementById('permissionCard'),
     ownerEmailDisplay: document.getElementById('ownerEmailDisplay'),
@@ -604,6 +645,304 @@
       monthlyBasis,
       etaStatus,
       etaText
+    };
+  }
+
+  /**
+   * 獨立財務健康度自訂門檻驗證純函式（不操作 DOM）
+   */
+  function validateHealthThresholds(raw) {
+    const errors = { savings: '', debt: '', invest: '', emergency: '' };
+    const parseExactInt = (val) => {
+      if (val === '' || val === null || val === undefined) return NaN;
+      const num = Number(val);
+      return Number.isInteger(num) ? num : NaN;
+    };
+
+    const sG = parseExactInt(raw && raw.savingsGreen);
+    const sO = parseExactInt(raw && raw.savingsOrange);
+    if (Number.isNaN(sG) || Number.isNaN(sO)) {
+      errors.savings = '儲蓄率門檻須為整數';
+    } else if (sG < sO) {
+      errors.savings = '儲蓄率綠燈下限不可小於橘燈下限';
+    }
+
+    const dG = parseExactInt(raw && raw.debtGreen);
+    const dO = parseExactInt(raw && raw.debtOrange);
+    if (Number.isNaN(dG) || Number.isNaN(dO) || dG < 0 || dO < 0 || dG > 100 || dO > 100) {
+      errors.debt = '負債比率門檻須為 0～100 的整數';
+    } else if (dG > dO) {
+      errors.debt = '負債比率綠燈上限不可大於橘燈上限';
+    }
+
+    const iRL = parseExactInt(raw && raw.investRedLow);
+    const iGL = parseExactInt(raw && raw.investGreenLow);
+    const iGH = parseExactInt(raw && raw.investGreenHigh);
+    const iRH = parseExactInt(raw && raw.investRedHigh);
+    if (
+      [iRL, iGL, iGH, iRH].some((v) => Number.isNaN(v) || v < 0 || v > 100)
+    ) {
+      errors.invest = '投資佔比門檻須為 0～100 的整數';
+    } else if (!(iRL <= iGL && iGL <= iGH && iGH <= iRH)) {
+      errors.invest = '投資門檻須符合：紅下限 ≤ 綠下限 ≤ 綠上限 ≤ 紅上限';
+    }
+
+    const eG = parseExactInt(raw && raw.emergencyGreen);
+    const eO = parseExactInt(raw && raw.emergencyOrange);
+    if (Number.isNaN(eG) || Number.isNaN(eO) || eG < 0 || eO < 0) {
+      errors.emergency = '緊急預備金門檻須為 0 以上的整數';
+    } else if (eG < eO) {
+      errors.emergency = '緊急預備金綠燈月數不可小於橘燈月數';
+    }
+
+    const valid = !errors.savings && !errors.debt && !errors.invest && !errors.emergency;
+    return {
+      valid,
+      errors,
+      normalized: valid
+        ? {
+            savingsGreen: sG,
+            savingsOrange: sO,
+            debtGreen: dG,
+            debtOrange: dO,
+            investRedLow: iRL,
+            investGreenLow: iGL,
+            investGreenHigh: iGH,
+            investRedHigh: iRH,
+            emergencyGreen: eG,
+            emergencyOrange: eO
+          }
+        : null
+    };
+  }
+
+  /**
+   * 獨立四大財務健康度指標計算純函式（不操作 DOM，不修改原陣列）
+   */
+  function calculateFinancialHealth(txSummary, overview, fxSummary, options = {}, thresholds = DEFAULT_HEALTH_THRESHOLDS) {
+    const totalIncome = Number(txSummary && txSummary.totalIncome) || 0;
+    const totalExpense = Number(txSummary && txSummary.totalExpense) || 0;
+    const cashBalance = Number(overview && overview.cashBalance) || 0;
+    const stockValueTwd = Number(overview && overview.stockValueTwd) || 0;
+    const fxValueTwd = Number(fxSummary && fxSummary.totalTwdValue) || 0;
+    const debtTotal = Number(overview && overview.debtTotal) || 0;
+    const totalAssets = Number(overview && overview.totalAssets) || 0;
+    const includeFx = Boolean(options && options.includeFx);
+
+    const customExpRaw = options && options.customMonthlyExpense !== undefined && options.customMonthlyExpense !== null
+      ? String(options.customMonthlyExpense).trim()
+      : '';
+    const customExpNum = customExpRaw !== '' ? Number(customExpRaw) : NaN;
+    const hasValidCustomExp = customExpRaw !== '' && Number.isInteger(customExpNum) && customExpNum > 0;
+    const monthlyExpenseBase = hasValidCustomExp ? customExpNum : totalExpense;
+
+    const metrics = [];
+
+    // 1. 儲蓄率
+    if (totalIncome <= 0) {
+      metrics.push({
+        key: 'savings',
+        title: '儲蓄率',
+        valueText: '—',
+        status: 'neutral',
+        badgeText: '⚪ 資料不足',
+        formulaText: `公式：(總收入 ${totalIncome.toLocaleString('zh-TW')} − 總支出 ${totalExpense.toLocaleString('zh-TW')}) ÷ 總收入 ${totalIncome.toLocaleString('zh-TW')}`,
+        progressPercent: 0,
+        adviceText: '暫無足夠資料可供計算（總收入為 0）。'
+      });
+    } else {
+      const savingsRate = ((totalIncome - totalExpense) / totalIncome) * 100;
+      let status = 'red';
+      let badgeText = '🔴 警示紅';
+      let adviceText = `儲蓄率低於 ${thresholds.savingsOrange}%，建議檢視非必要支出並設定每月儲蓄目標。`;
+      if (savingsRate >= thresholds.savingsGreen) {
+        status = 'green';
+        badgeText = '🟢 健康綠';
+        adviceText = '儲蓄率表現優異，能持續累積未來資產，請繼續保持！';
+      } else if (savingsRate >= thresholds.savingsOrange) {
+        status = 'orange';
+        badgeText = '🟠 注意橘';
+        adviceText = `儲蓄率尚可，建議逐步將儲蓄率提升至 ${thresholds.savingsGreen}% 以上。`;
+      }
+      metrics.push({
+        key: 'savings',
+        title: '儲蓄率',
+        valueText: `${savingsRate.toFixed(1)}%`,
+        status,
+        badgeText,
+        formulaText: `公式：(${(totalIncome - totalExpense).toLocaleString('zh-TW')} ÷ ${totalIncome.toLocaleString('zh-TW')}) × 100%（門檻 ≥ ${thresholds.savingsGreen}% 綠 / ≥ ${thresholds.savingsOrange}% 橘）`,
+        progressPercent: Math.min(100, Math.max(0, savingsRate)),
+        adviceText
+      });
+    }
+
+    // 2. 負債比率
+    if (totalAssets <= 0) {
+      metrics.push({
+        key: 'debt',
+        title: '負債比率',
+        valueText: '—',
+        status: 'neutral',
+        badgeText: '⚪ 資料不足',
+        formulaText: `公式：負債總額 ${debtTotal.toLocaleString('zh-TW')} ÷ 總資產 ${totalAssets.toLocaleString('zh-TW')}`,
+        progressPercent: 0,
+        adviceText: '暫無足夠資料可供計算（總資產為 0）。'
+      });
+    } else {
+      const debtRatio = (debtTotal / totalAssets) * 100;
+      let status = 'red';
+      let badgeText = '🔴 警示紅';
+      let adviceText = `負債比率超過 ${thresholds.debtOrange}%，財務槓桿偏高，建議優先加速清償分期或高利負債。`;
+      if (debtRatio <= thresholds.debtGreen) {
+        status = 'green';
+        badgeText = '🟢 健康綠';
+        adviceText = debtTotal === 0
+          ? '目前無負債壓力，財務結構相當穩健！'
+          : '負債比率控制在安全範圍內，還款壓力低。';
+      } else if (debtRatio <= thresholds.debtOrange) {
+        status = 'orange';
+        badgeText = '🟠 注意橘';
+        adviceText = `負債比率略高，建議控管新增分期，將負債比降至 ${thresholds.debtGreen}% 以下。`;
+      }
+      metrics.push({
+        key: 'debt',
+        title: '負債比率',
+        valueText: `${debtRatio.toFixed(1)}%`,
+        status,
+        badgeText,
+        formulaText: `公式：(${debtTotal.toLocaleString('zh-TW')} ÷ ${totalAssets.toLocaleString('zh-TW')}) × 100%（門檻 ≤ ${thresholds.debtGreen}% 綠 / ≤ ${thresholds.debtOrange}% 橘）`,
+        progressPercent: Math.min(100, Math.max(0, debtRatio)),
+        adviceText
+      });
+    }
+
+    // 3. 投資資產佔比
+    if (totalAssets <= 0) {
+      metrics.push({
+        key: 'invest',
+        title: '投資資產佔比',
+        valueText: '—',
+        status: 'neutral',
+        badgeText: '⚪ 資料不足',
+        formulaText: `公式：投資資產 ÷ 總資產 ${totalAssets.toLocaleString('zh-TW')}`,
+        progressPercent: 0,
+        adviceText: '暫無足夠資料可供計算（總資產為 0）。'
+      });
+    } else {
+      const investValue = stockValueTwd + (includeFx ? fxValueTwd : 0);
+      const investRatio = (investValue / totalAssets) * 100;
+      const scopeLabel = includeFx ? '股票＋外幣' : '股票市值';
+      let status = 'green';
+      let badgeText = '🟢 健康綠';
+      let adviceText = '投資資產與流動現金比例均衡，兼顧成長性與安全緩衝。';
+
+      if (investRatio < thresholds.investRedLow) {
+        status = 'red';
+        badgeText = '🔴 警示紅';
+        adviceText = '投資佔比偏低，流動資產過高、長期資產成長動能不足，建議適度規劃分批投資。';
+      } else if (investRatio > thresholds.investRedHigh) {
+        status = 'red';
+        badgeText = '🔴 警示紅';
+        adviceText = '投資佔比偏高，資產高度集中高波動市場，建議適度保留現金緩衝以降低風險。';
+      } else if (investRatio < thresholds.investGreenLow) {
+        status = 'orange';
+        badgeText = '🟠 注意橘';
+        adviceText = `投資佔比略低於 ${thresholds.investGreenLow}%，可逐步提高投資配置比重。`;
+      } else if (investRatio > thresholds.investGreenHigh) {
+        status = 'orange';
+        badgeText = '🟠 注意橘';
+        adviceText = `投資佔比略高於 ${thresholds.investGreenHigh}%，可留意市場波動並適度補充現金水位。`;
+      }
+
+      metrics.push({
+        key: 'invest',
+        title: '投資資產佔比',
+        valueText: `${investRatio.toFixed(1)}%`,
+        status,
+        badgeText,
+        formulaText: `公式：${scopeLabel} ${investValue.toLocaleString('zh-TW')} ÷ 總資產 ${totalAssets.toLocaleString('zh-TW')}（健康區間 ${thresholds.investGreenLow}%～${thresholds.investGreenHigh}%）`,
+        progressPercent: Math.min(100, Math.max(0, investRatio)),
+        adviceText
+      });
+    }
+
+    // 4. 緊急預備金可支撐月數
+    if (monthlyExpenseBase <= 0) {
+      metrics.push({
+        key: 'emergency',
+        title: '緊急預備金可支撐月數',
+        valueText: '—',
+        status: 'neutral',
+        badgeText: '⚪ 資料不足',
+        formulaText: `公式：max(現金結餘 ${cashBalance.toLocaleString('zh-TW')}, 0) ÷ 月支出基準 0`,
+        progressPercent: 0,
+        adviceText: '暫無足夠資料可供計算（月支出基準為 0）。'
+      });
+    } else {
+      const safeCash = Math.max(cashBalance, 0);
+      const months = cashBalance < 0 ? 0 : safeCash / monthlyExpenseBase;
+      const targetCash = Math.round(monthlyExpenseBase * thresholds.emergencyGreen);
+      const shortfall = Math.max(targetCash - safeCash, 0);
+
+      let status = 'red';
+      let badgeText = '🔴 警示紅';
+      let adviceText = `預備金低於 ${thresholds.emergencyOrange} 個月！建議目標 ${targetCash.toLocaleString('zh-TW')} 元（${thresholds.emergencyGreen} 個月），尚缺現金 ${shortfall.toLocaleString('zh-TW')} 元。`;
+
+      if (months >= thresholds.emergencyGreen) {
+        status = 'green';
+        badgeText = '🟢 健康綠';
+        adviceText = `緊急預備金充足（達 ${thresholds.emergencyGreen} 個月以上），具備良好的突發風險抵禦能力！`;
+      } else if (months >= thresholds.emergencyOrange) {
+        status = 'orange';
+        badgeText = '🟠 注意橘';
+        adviceText = `預備金處於基本水位，建議目標 ${targetCash.toLocaleString('zh-TW')} 元（${thresholds.emergencyGreen} 個月），尚缺現金 ${shortfall.toLocaleString('zh-TW')} 元。`;
+      }
+
+      const barPct = thresholds.emergencyGreen > 0
+        ? Math.min(100, Math.max(0, (months / thresholds.emergencyGreen) * 100))
+        : 100;
+
+      metrics.push({
+        key: 'emergency',
+        title: '緊急預備金可支撐月數',
+        valueText: `${months.toFixed(1)} 個月`,
+        status,
+        badgeText,
+        formulaText: `公式：${safeCash.toLocaleString('zh-TW')} ÷ 月支出 ${monthlyExpenseBase.toLocaleString('zh-TW')}（門檻 ≥ ${thresholds.emergencyGreen} 個月綠 / ≥ ${thresholds.emergencyOrange} 個月橘）`,
+        progressPercent: barPct,
+        adviceText
+      });
+    }
+
+    const greenCount = metrics.filter((m) => m.status === 'green').length;
+    const orangeCount = metrics.filter((m) => m.status === 'orange').length;
+    const redCount = metrics.filter((m) => m.status === 'red').length;
+    const neutralCount = metrics.filter((m) => m.status === 'neutral').length;
+
+    let summaryCountsText = `🟢 健康 ${greenCount} 項 ｜ 🟠 注意 ${orangeCount} 項 ｜ 🔴 警示 ${redCount} 項`;
+    if (neutralCount > 0) {
+      summaryCountsText += ` ｜ ⚪ 資料不足 ${neutralCount} 項`;
+    }
+
+    let summaryComment = '';
+    if (neutralCount === 4) {
+      summaryComment = '目前尚無足夠資料，請先新增收支或資產紀錄後再進行體檢。';
+    } else if (redCount > 0) {
+      summaryComment = `有 ${redCount} 項指標亮警示紅燈，建議優先補強現金緩衝或檢視投資集中度。`;
+    } else if (orangeCount > 0) {
+      summaryComment = `無紅燈警示，另有 ${orangeCount} 項指標為注意橘燈，可依建議微調改善。`;
+    } else {
+      summaryComment = '所有有效指標皆為健康綠燈，財務體質非常穩健！';
+    }
+
+    return {
+      metrics,
+      greenCount,
+      orangeCount,
+      redCount,
+      neutralCount,
+      summaryCountsText,
+      summaryComment
     };
   }
 
@@ -1370,6 +1709,131 @@
     });
   }
 
+  function loadHealthOptions() {
+    try {
+      const raw = localStorage.getItem(HEALTH_OPTIONS_STORAGE_KEY);
+      if (!raw) return { ...DEFAULT_HEALTH_OPTIONS };
+      const parsed = JSON.parse(raw);
+      return {
+        includeFx: Boolean(parsed.includeFx),
+        customMonthlyExpense: parsed.customMonthlyExpense ? String(parsed.customMonthlyExpense) : ''
+      };
+    } catch {
+      return { ...DEFAULT_HEALTH_OPTIONS };
+    }
+  }
+
+  function saveHealthOptions(options) {
+    try {
+      localStorage.setItem(HEALTH_OPTIONS_STORAGE_KEY, JSON.stringify(options));
+    } catch (err) {
+      console.warn('[Health] 儲存體檢選項失敗:', err);
+    }
+  }
+
+  function loadHealthThresholds() {
+    try {
+      const raw = localStorage.getItem(HEALTH_THRESHOLDS_STORAGE_KEY);
+      if (!raw) return { ...DEFAULT_HEALTH_THRESHOLDS };
+      const parsed = JSON.parse(raw);
+      const check = validateHealthThresholds(parsed);
+      return check.valid ? check.normalized : { ...DEFAULT_HEALTH_THRESHOLDS };
+    } catch {
+      return { ...DEFAULT_HEALTH_THRESHOLDS };
+    }
+  }
+
+  function saveHealthThresholds(thresholds) {
+    try {
+      localStorage.setItem(HEALTH_THRESHOLDS_STORAGE_KEY, JSON.stringify(thresholds));
+    } catch (err) {
+      console.warn('[Health] 儲存自訂門檻失敗:', err);
+    }
+  }
+
+  function syncHealthInputsFromState() {
+    dom.chkHealthIncludeFx.checked = Boolean(state.healthOptions.includeFx);
+    dom.inputHealthCustomExpense.value = state.healthOptions.customMonthlyExpense || '';
+    dom.healthCustomExpenseError.textContent = '';
+
+    dom.thSavingsGreen.value = String(state.healthThresholds.savingsGreen);
+    dom.thSavingsOrange.value = String(state.healthThresholds.savingsOrange);
+    dom.thDebtGreen.value = String(state.healthThresholds.debtGreen);
+    dom.thDebtOrange.value = String(state.healthThresholds.debtOrange);
+    dom.thInvestRedLow.value = String(state.healthThresholds.investRedLow);
+    dom.thInvestGreenLow.value = String(state.healthThresholds.investGreenLow);
+    dom.thInvestGreenHigh.value = String(state.healthThresholds.investGreenHigh);
+    dom.thInvestRedHigh.value = String(state.healthThresholds.investRedHigh);
+    dom.thEmergencyGreen.value = String(state.healthThresholds.emergencyGreen);
+    dom.thEmergencyOrange.value = String(state.healthThresholds.emergencyOrange);
+
+    dom.thSavingsError.textContent = '';
+    dom.thDebtError.textContent = '';
+    dom.thInvestError.textContent = '';
+    dom.thEmergencyError.textContent = '';
+  }
+
+  function renderHealthCheckSection(txSummary, overview, fxSummary) {
+    const result = calculateFinancialHealth(
+      txSummary,
+      overview,
+      fxSummary,
+      state.healthOptions,
+      state.healthThresholds
+    );
+
+    dom.healthSummaryCounts.textContent = result.summaryCountsText;
+    dom.healthSummaryComment.textContent = result.summaryComment;
+
+    clearElement(dom.healthCardsGrid);
+    result.metrics.forEach((m) => {
+      const card = document.createElement('div');
+      card.className = 'health-card';
+
+      const header = document.createElement('div');
+      header.className = 'health-card-header';
+
+      const title = document.createElement('div');
+      title.className = 'health-card-title';
+      title.textContent = m.title;
+
+      const badge = document.createElement('span');
+      badge.className = `health-badge health-badge-${m.status}`;
+      badge.textContent = m.badgeText;
+
+      header.appendChild(title);
+      header.appendChild(badge);
+
+      const val = document.createElement('div');
+      val.className = 'health-card-value';
+      val.textContent = m.valueText;
+
+      const formula = document.createElement('div');
+      formula.className = 'data-row-sub';
+      formula.textContent = m.formulaText;
+
+      const track = document.createElement('div');
+      track.className = 'health-progress-track';
+
+      const fill = document.createElement('div');
+      fill.className = `health-progress-fill health-fill-${m.status}`;
+      fill.style.width = `${m.progressPercent}%`;
+      track.appendChild(fill);
+
+      const advice = document.createElement('div');
+      advice.className = 'health-card-advice';
+      advice.textContent = m.adviceText;
+
+      card.appendChild(header);
+      card.appendChild(val);
+      card.appendChild(formula);
+      card.appendChild(track);
+      card.appendChild(advice);
+
+      dom.healthCardsGrid.appendChild(card);
+    });
+  }
+
   function renderGoalsSection(overview, txSummary) {
     clearElement(dom.goalsListContainer);
     if (state.goals.length === 0) {
@@ -1613,6 +2077,7 @@
     renderFxSection(fxSummary);
     renderAllocationSection(txSummary, stockSummary, fxSummary);
     renderGoalsSection(overview, txSummary);
+    renderHealthCheckSection(txSummary, overview, fxSummary);
     renderInstallmentsSection();
   }
 
@@ -2317,6 +2782,92 @@
     dom.btnPresetBalanced.addEventListener('click', () => applyPreset({ cash: 20, tw: 30, us: 30, fx: 20 }));
     dom.btnPresetGrowth.addEventListener('click', () => applyPreset({ cash: 10, tw: 30, us: 50, fx: 10 }));
     dom.btnPresetDefault.addEventListener('click', () => applyPreset({ ...DEFAULT_ALLOCATION_TARGETS }));
+
+    state.healthOptions = loadHealthOptions();
+    state.healthThresholds = loadHealthThresholds();
+    syncHealthInputsFromState();
+
+    const rerenderHealthOnly = () => {
+      const txSummary = calculateTransactionSummary(state.transactions);
+      const usdRate = getUsdToTwdRate(state.fxAssets);
+      const stockSummary = aggregateStocksBySymbol(state.stocks, usdRate);
+      const fxSummary = calculateFxSummary(state.fxAssets);
+      const overview = calculateAssetOverview(txSummary, stockSummary, fxSummary, state.installments);
+      renderHealthCheckSection(txSummary, overview, fxSummary);
+    };
+
+    dom.btnToggleHealthThresholds.addEventListener('click', () => {
+      const isHidden = dom.healthThresholdsPanel.style.display === 'none';
+      dom.healthThresholdsPanel.style.display = isHidden ? 'block' : 'none';
+    });
+
+    dom.chkHealthIncludeFx.addEventListener('change', () => {
+      state.healthOptions.includeFx = dom.chkHealthIncludeFx.checked;
+      saveHealthOptions(state.healthOptions);
+      rerenderHealthOnly();
+    });
+
+    dom.inputHealthCustomExpense.addEventListener('input', () => {
+      const raw = dom.inputHealthCustomExpense.value.trim();
+      if (raw === '') {
+        dom.healthCustomExpenseError.textContent = '';
+        state.healthOptions.customMonthlyExpense = '';
+        saveHealthOptions(state.healthOptions);
+        rerenderHealthOnly();
+        return;
+      }
+      const num = Number(raw);
+      if (!Number.isInteger(num) || num <= 0) {
+        dom.healthCustomExpenseError.textContent = '請輸入大於 0 的正整數（留空則沿用目前總支出）';
+        return;
+      }
+      dom.healthCustomExpenseError.textContent = '';
+      state.healthOptions.customMonthlyExpense = raw;
+      saveHealthOptions(state.healthOptions);
+      rerenderHealthOnly();
+    });
+
+    const handleHealthThresholdsInput = () => {
+      const raw = {
+        savingsGreen: dom.thSavingsGreen.value.trim(),
+        savingsOrange: dom.thSavingsOrange.value.trim(),
+        debtGreen: dom.thDebtGreen.value.trim(),
+        debtOrange: dom.thDebtOrange.value.trim(),
+        investRedLow: dom.thInvestRedLow.value.trim(),
+        investGreenLow: dom.thInvestGreenLow.value.trim(),
+        investGreenHigh: dom.thInvestGreenHigh.value.trim(),
+        investRedHigh: dom.thInvestRedHigh.value.trim(),
+        emergencyGreen: dom.thEmergencyGreen.value.trim(),
+        emergencyOrange: dom.thEmergencyOrange.value.trim()
+      };
+      const check = validateHealthThresholds(raw);
+      dom.thSavingsError.textContent = check.errors.savings;
+      dom.thDebtError.textContent = check.errors.debt;
+      dom.thInvestError.textContent = check.errors.invest;
+      dom.thEmergencyError.textContent = check.errors.emergency;
+
+      if (check.valid) {
+        state.healthThresholds = check.normalized;
+        saveHealthThresholds(state.healthThresholds);
+        rerenderHealthOnly();
+      }
+    };
+
+    [
+      dom.thSavingsGreen, dom.thSavingsOrange,
+      dom.thDebtGreen, dom.thDebtOrange,
+      dom.thInvestRedLow, dom.thInvestGreenLow, dom.thInvestGreenHigh, dom.thInvestRedHigh,
+      dom.thEmergencyGreen, dom.thEmergencyOrange
+    ].forEach((inputEl) => {
+      inputEl.addEventListener('input', handleHealthThresholdsInput);
+    });
+
+    dom.btnResetHealthThresholds.addEventListener('click', () => {
+      state.healthThresholds = { ...DEFAULT_HEALTH_THRESHOLDS };
+      saveHealthThresholds(state.healthThresholds);
+      syncHealthInputsFromState();
+      rerenderHealthOnly();
+    });
 
     dom.btnGoogleAuth.addEventListener('click', handleGoogleAuth);
     dom.formQuickTx.querySelectorAll('input[name="txType"]').forEach((radio) => {

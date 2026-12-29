@@ -397,6 +397,109 @@
         <div id="goalsListContainer" class="goals-grid" aria-live="polite"></div>
       </section>
 
+      <!-- 5.9 財務健康度指標體檢 -->
+      <section class="card card-health" id="healthCheckSection">
+        <div class="card-header-row">
+          <h2 class="card-title">🩺 財務健康度指標體檢</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnToggleHealthThresholds">展開／收合自訂門檻</button>
+        </div>
+
+        <div class="health-summary-bar" id="healthSummaryBar" aria-live="polite">
+          <div class="health-summary-counts" id="healthSummaryCounts"></div>
+          <div class="health-summary-comment" id="healthSummaryComment"></div>
+        </div>
+
+        <div class="health-options-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="chkHealthIncludeFx">
+            <span>將外幣納入投資資產</span>
+          </label>
+          <div class="health-custom-expense-wrap">
+            <label for="inputHealthCustomExpense">自訂平均月支出（元）</label>
+            <input type="number" id="inputHealthCustomExpense" placeholder="留空沿用總支出" min="1" step="1">
+            <div id="healthCustomExpenseError" class="field-error" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="health-thresholds-panel" id="healthThresholdsPanel" style="display: none;">
+          <div class="health-thresholds-header">
+            <span class="section-subtitle">自訂門檻設定（即時驗證並自動儲存）</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnResetHealthThresholds">恢復預設門檻</button>
+          </div>
+          <div class="health-thresholds-grid">
+            <div class="health-threshold-group">
+              <div class="health-threshold-title">儲蓄率（%）</div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="thSavingsGreen">綠燈下限 (≥)</label>
+                  <input type="number" id="thSavingsGreen" step="1" value="20">
+                </div>
+                <div class="form-group">
+                  <label for="thSavingsOrange">橘燈下限 (≥)</label>
+                  <input type="number" id="thSavingsOrange" step="1" value="10">
+                </div>
+              </div>
+              <div id="thSavingsError" class="field-error" aria-live="polite"></div>
+            </div>
+
+            <div class="health-threshold-group">
+              <div class="health-threshold-title">負債比率（%）</div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="thDebtGreen">綠燈上限 (≤)</label>
+                  <input type="number" id="thDebtGreen" min="0" max="100" step="1" value="30">
+                </div>
+                <div class="form-group">
+                  <label for="thDebtOrange">橘燈上限 (≤)</label>
+                  <input type="number" id="thDebtOrange" min="0" max="100" step="1" value="50">
+                </div>
+              </div>
+              <div id="thDebtError" class="field-error" aria-live="polite"></div>
+            </div>
+
+            <div class="health-threshold-group">
+              <div class="health-threshold-title">投資資產佔比（%）</div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="thInvestRedLow">紅下限 (&lt;)</label>
+                  <input type="number" id="thInvestRedLow" min="0" max="100" step="1" value="20">
+                </div>
+                <div class="form-group">
+                  <label for="thInvestGreenLow">綠下限 (≥)</label>
+                  <input type="number" id="thInvestGreenLow" min="0" max="100" step="1" value="40">
+                </div>
+                <div class="form-group">
+                  <label for="thInvestGreenHigh">綠上限 (≤)</label>
+                  <input type="number" id="thInvestGreenHigh" min="0" max="100" step="1" value="80">
+                </div>
+                <div class="form-group">
+                  <label for="thInvestRedHigh">紅上限 (&gt;)</label>
+                  <input type="number" id="thInvestRedHigh" min="0" max="100" step="1" value="90">
+                </div>
+              </div>
+              <div id="thInvestError" class="field-error" aria-live="polite"></div>
+            </div>
+
+            <div class="health-threshold-group">
+              <div class="health-threshold-title">緊急預備金（月）</div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="thEmergencyGreen">綠燈下限 (≥)</label>
+                  <input type="number" id="thEmergencyGreen" min="0" step="1" value="6">
+                </div>
+                <div class="form-group">
+                  <label for="thEmergencyOrange">橘燈下限 (≥)</label>
+                  <input type="number" id="thEmergencyOrange" min="0" step="1" value="3">
+                </div>
+              </div>
+              <div id="thEmergencyError" class="field-error" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="health-cards-grid" id="healthCardsGrid" aria-live="polite"></div>
+      </section>
+
       <!-- 6. 分期試算器 -->
       <section class="card card-inst">
         <h2 class="card-title">🧮 分期試算器</h2>

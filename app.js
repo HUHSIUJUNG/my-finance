@@ -20,14 +20,31 @@
   };
 
   const CATEGORY_COLORS = {
-    餐飲: '#f97316',
-    交通: '#0ea5e9',
-    服飾: '#ec4899',
-    娛樂: '#a855f7',
-    禮物: '#eab308',
-    居住: '#14b8a6',
-    其他: '#64748b'
+    餐飲: '#FF8FA3',
+    交通: '#7DD3FC',
+    服飾: '#F9A8D4',
+    娛樂: '#C4B5FD',
+    禮物: '#FDE047',
+    居住: '#6EE7B7',
+    其他: '#CBD5E1'
   };
+
+  const CATEGORY_EMOJIS = {
+    薪資: '💵',
+    獎金: '🎁',
+    餐飲: '🍜',
+    交通: '🚌',
+    服飾: '👗',
+    娛樂: '🎤',
+    禮物: '🎁',
+    居住: '🏠',
+    其他: '✨'
+  };
+
+  function formatCategoryLabel(category) {
+    const emoji = CATEGORY_EMOJIS[category] || '✨';
+    return `${emoji} ${category}`;
+  }
 
   const ROLE_LABELS = {
     owner: { text: '擁有者（可讀寫）', className: 'role-badge role-owner' },
@@ -470,7 +487,7 @@
     list.forEach((cat) => {
       const opt = document.createElement('option');
       opt.value = cat;
-      opt.textContent = cat;
+      opt.textContent = formatCategoryLabel(cat);
       dom.selectTxCategory.appendChild(opt);
     });
     if (selectedCat && list.includes(selectedCat)) {
@@ -515,14 +532,14 @@
     state.expenseCategoryChartInstance = new window.Chart(dom.expenseCategoryChart, {
       type: 'doughnut',
       data: {
-        labels: expenseEntries.length > 0 ? expenseEntries.map(([cat]) => cat) : ['尚無支出'],
+        labels: expenseEntries.length > 0 ? expenseEntries.map(([cat]) => formatCategoryLabel(cat)) : ['尚無支出'],
         datasets: [{
           data: expenseEntries.length > 0 ? expenseEntries.map(([, amt]) => amt) : [1],
           backgroundColor: expenseEntries.length > 0
-            ? expenseEntries.map(([cat]) => CATEGORY_COLORS[cat] || '#64748b')
-            : ['#334155'],
-          borderWidth: 2,
-          borderColor: '#0f172a'
+            ? expenseEntries.map(([cat]) => CATEGORY_COLORS[cat] || '#CBD5E1')
+            : ['#F3E8DF'],
+          borderWidth: 3,
+          borderColor: '#FFFFFF'
         }]
       },
       options: {
@@ -531,7 +548,7 @@
         plugins: {
           legend: {
             position: 'bottom',
-            labels: { color: '#f8fafc' }
+            labels: { color: '#3D3430', font: { weight: 'bold' } }
           },
           tooltip: {
             callbacks: {
@@ -541,7 +558,7 @@
                 const pct = txSummary.totalExpense > 0
                   ? ((amt / txSummary.totalExpense) * 100).toFixed(1)
                   : '0.0';
-                return `${cat}：${amt.toLocaleString('zh-TW')} 元（佔 ${pct}%）`;
+                return `${formatCategoryLabel(cat)}：${amt.toLocaleString('zh-TW')} 元（佔 ${pct}%）`;
               }
             }
           }
@@ -553,12 +570,12 @@
     state.incomeVsExpenseChartInstance = new window.Chart(dom.incomeVsExpenseChart, {
       type: 'bar',
       data: {
-        labels: ['總收入', '總支出'],
+        labels: ['💵 總收入', '💸 總支出'],
         datasets: [{
           label: '金額 (TWD)',
           data: [txSummary.totalIncome, txSummary.totalExpense],
-          backgroundColor: ['#10b981', '#ef4444'],
-          borderRadius: 6
+          backgroundColor: ['#6EE7B7', '#FF8FA3'],
+          borderRadius: 10
         }]
       },
       options: {
@@ -577,8 +594,15 @@
           }
         },
         scales: {
-          x: { ticks: { color: '#f8fafc' } },
-          y: { beginAtZero: true, ticks: { color: '#94a3b8' } }
+          x: {
+            ticks: { color: '#3D3430', font: { weight: 'bold' } },
+            grid: { display: false }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: '#786B65' },
+            grid: { color: 'rgba(61, 52, 48, 0.08)' }
+          }
         }
       }
     });
@@ -611,7 +635,7 @@
 
       const sub = document.createElement('div');
       sub.className = 'data-row-sub';
-      sub.textContent = `日期：${tx.date || '未填'} ｜ 分類：${tx.category || '其他'}`;
+      sub.textContent = `日期：${tx.date || '未填'} ｜ 分類：${formatCategoryLabel(tx.category || '其他')}`;
 
       info.appendChild(main);
       info.appendChild(sub);

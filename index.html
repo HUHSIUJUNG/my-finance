@@ -10,7 +10,7 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-area">
-        <h1 class="app-title">個人金融與資產管理系統</h1>
+        <h1 class="app-title">🌷 個人金融與資產管理系統</h1>
         <p class="app-subtitle">隱私優先 · 收支記帳、圖表報表、股票外幣、分期試算與資產總覽</p>
       </div>
       <div class="auth-status-bar" id="authStatusBar">
@@ -36,54 +36,54 @@
       <!-- 1. 資產總覽卡片（置頂） -->
       <section class="card overview-card">
         <div class="card-header-row">
-          <h2 class="card-title">資產總覽（台幣 TWD）</h2>
+          <h2 class="card-title">✨ 資產總覽（台幣 TWD）</h2>
           <span class="readonly-hint" id="globalReadonlyBanner" style="display: none;">目前為唯讀權限，僅供檢視</span>
         </div>
         <div class="overview-grid">
           <div class="stat-box">
-            <span class="stat-label">現金結餘（收支結餘）</span>
+            <span class="stat-label">🐷 現金結餘（收支結餘）</span>
             <strong class="stat-value" id="ovCashBalance">0 元</strong>
           </div>
           <div class="stat-box">
-            <span class="stat-label">股票總市值（台幣）</span>
+            <span class="stat-label">📈 股票總市值（台幣）</span>
             <strong class="stat-value" id="ovStockValue">0 元</strong>
           </div>
           <div class="stat-box">
-            <span class="stat-label">外幣總值（台幣）</span>
+            <span class="stat-label">💱 外幣總值（台幣）</span>
             <strong class="stat-value" id="ovFxValue">0 元</strong>
           </div>
           <div class="stat-box">
-            <span class="stat-label">負債／分期總額</span>
+            <span class="stat-label">🧾 負債／分期總額</span>
             <strong class="stat-value text-danger" id="ovDebtTotal">0 元</strong>
           </div>
           <div class="stat-box stat-highlight">
-            <span class="stat-label">總資產</span>
+            <span class="stat-label">💰 總資產</span>
             <strong class="stat-value" id="ovTotalAssets">0 元</strong>
           </div>
           <div class="stat-box stat-networth">
-            <span class="stat-label">淨資產（總資產 − 負債）</span>
+            <span class="stat-label">💎 淨資產（總資產 − 負債）</span>
             <strong class="stat-value" id="ovNetWorth">0 元</strong>
           </div>
         </div>
       </section>
 
       <!-- 2. 收支記錄與統計卡片 -->
-      <section class="card">
+      <section class="card card-tx">
         <div class="card-header-row">
-          <h2 class="card-title">收支記錄（含分類）</h2>
+          <h2 class="card-title">📝 收支記錄（含分類）</h2>
         </div>
 
         <div class="tx-summary-grid">
           <div class="stat-box">
-            <span class="stat-label">總收入</span>
+            <span class="stat-label">💵 總收入</span>
             <strong class="stat-value text-success" id="txTotalIncome">0 元</strong>
           </div>
           <div class="stat-box">
-            <span class="stat-label">總支出</span>
+            <span class="stat-label">💸 總支出</span>
             <strong class="stat-value text-danger" id="txTotalExpense">0 元</strong>
           </div>
           <div class="stat-box">
-            <span class="stat-label">收支結餘</span>
+            <span class="stat-label">🐷 收支結餘</span>
             <strong class="stat-value" id="txNetBalance">0 元</strong>
           </div>
         </div>
@@ -131,8 +131,8 @@
       </section>
 
       <!-- 3. 報表與圖表（電腦版左右 2 欄） -->
-      <section class="card">
-        <h2 class="card-title">報表與圖表</h2>
+      <section class="card card-charts">
+        <h2 class="card-title">📊 報表與圖表</h2>
         <div id="chartsEmptyState" class="empty-hint" style="display: none;">尚無收支紀錄，新增收支後將自動產生圖表。</div>
         <div id="chartsGrid" class="charts-grid" style="display: none;">
           <div class="chart-panel">
@@ -151,8 +151,8 @@
       </section>
 
       <!-- 4. 股票持倉（支援台股/美股與分批買入彙整） -->
-      <section class="card">
-        <h2 class="card-title">股票持倉（支援分批買入與匯率換算）</h2>
+      <section class="card card-stocks">
+        <h2 class="card-title">📈 股票持倉（支援分批買入與匯率換算）</h2>
         <form id="formStockLot" class="panel-form write-only-block" novalidate>
           <div class="form-row">
             <div class="form-group">
@@ -202,8 +202,8 @@
       </section>
 
       <!-- 5. 外幣持倉 -->
-      <section class="card">
-        <h2 class="card-title">外幣持倉（匯率換算台幣）</h2>
+      <section class="card card-fx">
+        <h2 class="card-title">💱 外幣持倉（匯率換算台幣）</h2>
         <form id="formFxAsset" class="panel-form write-only-block" novalidate>
           <div class="form-row">
             <div class="form-group">
@@ -233,8 +233,8 @@
       </section>
 
       <!-- 6. 分期試算器 -->
-      <section class="card">
-        <h2 class="card-title">分期試算器</h2>
+      <section class="card card-inst">
+        <h2 class="card-title">🧮 分期試算器</h2>
         <form id="formInstallment" class="panel-form write-only-block" novalidate>
           <div class="form-row">
             <div class="form-group flex-2">
@@ -273,7 +273,7 @@
     <!-- 設定區：權限管理卡片 -->
     <section class="card permission-card" id="permissionCard" style="display: none;">
       <div class="card-header-row">
-        <h2 class="card-title">設定區：權限管理</h2>
+        <h2 class="card-title">🔐 設定區：權限管理</h2>
         <span class="badge-security">Firestore Rules 嚴格控管</span>
       </div>
       <p class="card-subtitle">僅系統擁有者可新增、移除授權帳號或切換「唯讀／可讀寫」權限；未在名單內的陌生帳號一律拒絕存取。</p>
